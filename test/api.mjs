@@ -6,12 +6,12 @@ const api = async (method, path = '', body, headers = {}) => {
   return { s: r.status, d: await r.json() };
 };
 const auth = (t) => ({ authorization: 'Bearer ' + t });
-const ask = { who: 'student', answer: '남재관', nick: '후배', from: '정문', to: '망포동', fare: 12000, note: '' };
+const ask = { who: 'student', answer: '종합관', nick: '후배', from: '정문', to: '망포동', fare: 12000, note: '' };
 const give = { who: 'alumni', answer: '김상배', nick: '선배' };
 
 const base = (await api('GET')).d.counts;
 // 방 만들기는 재학생 문제만
-for (const x of [{ answer: '용지관' }, { answer: undefined }, { who: undefined }, { who: 'alumni', answer: '김상배' }, { who: 'constructor' }])
+for (const x of [{ answer: '다산관' }, { answer: undefined }, { who: undefined }, { who: 'alumni', answer: '김상배' }, { who: 'constructor' }])
   assert.equal((await api('POST', '', { ...ask, ...x })).s, 403);
 assert.equal((await api('POST', '', { ...ask, fare: 5 })).s, 400);
 const a = await api('POST', '', ask);
@@ -48,7 +48,7 @@ assert.equal((await api('POST', p + '/release', null, jr)).s, 200);
 assert.equal((await api('GET', p, null, sr)).s, 404);
 assert.equal((await say(sr, '늦은 메시지')).s, 404);
 assert.equal((await say(jr, '빈 방')).s, 409);
-const next = await api('POST', p + '/join', { ...give, who: 'student', answer: '남재관' }); // 재학생 선배
+const next = await api('POST', p + '/join', { ...give, who: 'student', answer: '종합관' }); // 재학생 선배
 assert.equal(next.s, 201);
 assert.deepEqual((await api('GET', p, null, auth(next.d.token))).d.msgs, []);
 

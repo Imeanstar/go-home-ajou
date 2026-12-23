@@ -108,7 +108,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
       matched: matched.map((x) => ({ ...x, at: x.matchedAt })).sort((a, b) => b.at - a.at),
       counts: { open: open.length, matched: matched.length },
     };
-    if (body?.who && body.answer !== { student: '남재관', alumni: '김상배' }[body.who]) fail(403, '퀴즈 정답이 아닙니다. 다시 고르세요.');
+    if (body?.who && body.answer !== { student: '종합관', alumni: '김상배' }[body.who]) fail(403, '퀴즈 정답이 아닙니다. 다시 고르세요.');
     if (method === 'POST' && !rid) {
       const n = { ...row(body.nick, body.from, body.to, body.fare, body.note, 0), at: Date.now(), role: 'junior' };
       rows.push(n);
@@ -376,7 +376,7 @@ const recall = (p) => { if (!$(p + '-nick').value) $(p + '-nick').value = store.
 
 // 퀴즈. 정답은 서버(lib/app.js)에서 확인
 const QUIZ = {
-  student: { name: '재학생', q: '다음 중 아주대 기숙사가 아닌 것은?', a: ['용지관', '일신관', '남재관', '화홍관'] },
+  student: { name: '재학생', q: '다음 중 아주대의 건물이 아닌 것은?', a: ['남제관', '다산관', '종합관', '산학원'] },
   alumni: { name: '졸업생', q: '아주대 전자과의 전설적인 교수님은?', a: ['김경일', '김동연', '김상배', '최기주'] },
 };
 let passed = window.demoCall ? null : store.get('quiz', null); // 맞힌 사람은 다시 안 풂

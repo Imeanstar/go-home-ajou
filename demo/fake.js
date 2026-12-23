@@ -23,7 +23,7 @@
       matched: matched.map((x) => ({ ...x, at: x.matchedAt })).sort((a, b) => b.at - a.at),
       counts: { open: open.length, matched: matched.length },
     };
-    if (body?.who && body.answer !== { student: '남재관', alumni: '김상배' }[body.who]) fail(403, '퀴즈 정답이 아닙니다. 다시 고르세요.');
+    if (body?.who && body.answer !== { student: '종합관', alumni: '김상배' }[body.who]) fail(403, '퀴즈 정답이 아닙니다. 다시 고르세요.');
     if (method === 'POST' && !rid) {
       const n = { ...row(body.nick, body.from, body.to, body.fare, body.note, 0), at: Date.now(), role: 'junior' };
       rows.push(n);
