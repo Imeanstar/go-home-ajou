@@ -13,8 +13,9 @@
   const fail = (status, msg) => { throw Object.assign(new Error(msg), { status }); };
   let mid = 0;
   const bot = (r, role, body, ms) => setTimeout(() => r.msgs.push({ id: ++mid, role, body, at: Date.now() }), ms);
-  window.demoCall = async (method, path, { body } = {}) => {
+  window.demoCall = async (method, path, { body, admin } = {}) => {
     await new Promise((r) => setTimeout(r, 120));
+    if (method === 'ADMIN') return admin === '1234' ? { ok: true } : fail(403, '운영자 코드가 맞지 않습니다. 체험판 코드는 1234입니다.');
     const [, rid, action] = path.split('/');
     const r = rows.find((x) => x.id === rid);
     const open = rows.filter((x) => x.status === 'open'), matched = rows.filter((x) => x.status !== 'open');

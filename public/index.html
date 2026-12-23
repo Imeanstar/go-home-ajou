@@ -168,6 +168,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
 <dialog id="d-admin" aria-labelledby="h-admin"><form id="f-admin">
   <h2 id="h-admin" style="margin:0">운영자 모드</h2>
   <label>운영자 코드<small>부적절한 신청을 삭제할 수 있습니다.</small><input id="m-code" type="password" required autocomplete="off"></label>
+  <p class="err" role="alert"></p>
   <div class="acts" style="margin:0"><button class="go">켜기</button><button type="button" class="line" data-close>닫기</button></div>
 </form></dialog>
 <div id="toast" role="status"></div>
@@ -195,7 +196,8 @@ const call = window.demoCall || (async (method, path, { body, token, admin } = {
   if (body) headers['content-type'] = 'application/json';
   if (token) headers.authorization = 'Bearer ' + token;
   if (admin) headers['x-admin-code'] = encodeURI(admin);
-  const r = await fetch('/api/requests' + path, { method, headers, body: body && JSON.stringify(body) });
+  const [verb, url] = method === 'ADMIN' ? ['POST', '/api/admin'] : [method, '/api/requests' + path];
+  const r = await fetch(url, { method: verb, headers, body: body && JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || '요청을 처리하지 못했습니다.'), { status: r.status });
   return d;
@@ -389,9 +391,16 @@ $('admin').onclick = () => {
   if (!admin) return open('d-admin');
   admin = null; $('admin').textContent = '운영자 모드'; draw();
 };
-$('f-admin').onsubmit = (e) => {
-  e.preventDefault(); admin = $('m-code').value; e.target.reset();
-  $('admin').textContent = '운영자 모드 끄기'; $('d-admin').close(); draw(); $('board').scrollIntoView();
+$('f-admin').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, code = $('m-code').value, err = f.querySelector('.err'), b = f.querySelector('.go');
+  b.disabled = true; err.textContent = '';
+  try {
+    await call('ADMIN', '', { admin: code });
+    admin = code; f.reset();
+    $('admin').textContent = '운영자 모드 끄기'; $('d-admin').close(); draw(); $('board').scrollIntoView();
+  } catch (x) { err.textContent = x.status ? x.message : '연결하지 못했습니다. 다시 시도하세요.'; }
+  b.disabled = false;
 };
 for (const t of ['open', 'matched']) $('t-' + t).onclick = () => { tab = t; draw(); };
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();

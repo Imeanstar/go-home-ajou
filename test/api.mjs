@@ -71,6 +71,10 @@ assert.equal(l.matched.find((x) => x.id === a.d.id).done, true);
 assert.equal((await api('POST', p + '/join', give)).s, 409);
 assert.equal((await api('POST', p + '/join', give)).s, 429);
 
+const adm = async (h) => (await fetch(URL_.replace('requests', 'admin'), { method: 'POST', headers: h })).status;
+assert.equal(await adm({}), 403);
+assert.equal(await adm({ 'x-admin-code': 'no' }), 403);
+assert.equal(await adm({ 'x-admin-code': 'test-admin-1' }), 200);
 assert.equal((await api('DELETE', p, null, { 'x-admin-code': 'no' })).s, 403);
 assert.equal((await api('DELETE', p, null, { 'x-admin-code': 'test-admin-1' })).s, 200);
 assert.deepEqual((await api('GET')).d.counts, base);
