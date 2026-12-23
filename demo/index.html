@@ -75,7 +75,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
 #quick button{flex:none;min-height:44px;padding:6px 14px;font-weight:500;background:var(--tint);font-size:15px}
 #f-chat{display:flex;gap:8px;padding:8px 18px 16px;flex:none}#f-chat button{flex:none}
 #d-chat .err{padding:0 18px 14px}
-#toast{position:fixed;left:50%;bottom:24px;translate:-50%;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;width:max-content;max-width:90vw}
+#toast{position:fixed;inset:16px auto auto 50%;margin:0;border:0;pointer-events:none;translate:-50%;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;width:max-content;max-width:90vw}
 #toast:empty{display:none}
 #net{background:#b3261e;color:#fff;text-align:center;padding:8px 16px}
 @media(max-width:640px){.hero .in{grid-template-columns:minmax(0,1fr);gap:0;padding-top:24px}.hero .txt{padding-bottom:4px}.hero svg{max-width:380px;margin:auto}.hero .acts button{flex:1;padding-inline:10px}section{padding-block:26px}}
@@ -259,7 +259,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
   <p class="err" role="alert"></p>
   <div class="acts" style="margin:0"><button class="go">신고하기</button><button type="button" class="line" data-close>닫기</button></div>
 </form></dialog>
-<div id="toast" role="status"></div>
+<div id="toast" role="status" popover="manual"></div>
 
 <script>
 {
@@ -301,7 +301,11 @@ const saveMine = () => { if (!window.demoCall) { store.set('mine', mine); store.
 const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } }; // 바뀐 것만 다시 그림
 
 let tm;
-const toast = (s) => { $('toast').textContent = s; clearTimeout(tm); tm = setTimeout(() => $('toast').textContent = '', 4000); };
+const toast = (s) => {
+  const t = $('toast');
+  t.textContent = s; t.hidePopover?.(); t.showPopover?.(); // 채팅창 위에 보이게
+  clearTimeout(tm); tm = setTimeout(() => { t.textContent = ''; t.hidePopover?.(); }, 4000);
+};
 const riding = () => Object.values(info).some((r) => r.role === 'student'); // 학생은 한 번에 방 하나
 
 function row(r) {
@@ -522,7 +526,7 @@ function meters(a, b) {
   return Math.hypot(x, y) * 6371000;
 }
 async function nearAjou() {
-  if (window.demoCall || store.get('admin', null)?.exp > Date.now()) return; // 운영자 기기는 시험용으로 통과
+  if (window.demoCall) return;
   const pos = await new Promise((ok, no) => {
     if (!navigator.geolocation) return no({ code: 2 });
     navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
@@ -533,7 +537,7 @@ async function nearAjou() {
   const { latitude: lat, longitude: lng, accuracy } = pos.coords;
   if (accuracy > 1000) throw Object.assign(new Error('위치가 정확하지 않습니다. 휴대폰에서 GPS를 켜고 다시 시도하세요.'), { status: 400 });
   const d = meters({ lat, lng }, AJOU);
-  if (d - Math.min(accuracy, 100) <= AJOU.r) return; // GPS 오차 100m까지 봐줌
+  if (d - Math.min(accuracy, 100) <= AJOU.r) return d; // GPS 오차 100m까지 봐줌
   throw Object.assign(new Error(`학교 중심에서 약 ${d < 1000 ? Math.round(d / 10) * 10 + 'm' : (d / 1000).toFixed(1) + 'km'} 떨어져 있습니다. 재학생은 학교 중심에서 ${AJOU.r}m 안에서만 쓸 수 있습니다.`), { status: 400 });
 }
 
@@ -551,8 +555,9 @@ function onSend(form, make) {
     if (make) for (const k of ['fare', 'seats', 'wait']) body[k] = Number(body[k]);
     if (!body.who) Object.assign(body, passed);
     b.disabled = true; err.textContent = '';
+    let d;
     try {
-      if (body.who === 'student') { b.textContent = '위치 확인 중...'; await nearAjou(); body.near = true; }
+      if (body.who === 'student') { b.textContent = '위치 확인 중...'; d = await nearAjou(); body.near = true; }
       b.textContent = '잠시만요...';
       const { room, id, token } = await call('POST', make ? '' : `/${picked.id}/join`, { body });
       const m = { id, token };
@@ -561,7 +566,8 @@ function onSend(form, make) {
       passed = { who: body.who, answer: body.answer };
       if (!window.demoCall) store.set('quiz', passed);
       f.reset(); f.closest('dialog').close();
-      openChat(id); syncList(); // 응답에 방 정보가 있어서 바로 그림
+      openChat(id); if (d >= 0) toast(`위치를 확인했습니다. 학교 중심에서 약 ${Math.round(d / 10) * 10}m입니다.`);
+      syncList(); // 응답에 방 정보가 있어서 바로 그림
     } catch (x) {
       err.textContent = why(x);
       if (x.status === 409) syncList();
