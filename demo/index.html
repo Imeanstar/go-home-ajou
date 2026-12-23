@@ -69,6 +69,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
 #log{flex:1;min-height:0;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:8px}
 #log p{max-width:82%;padding:9px 14px;border-radius:16px;background:var(--tint);align-self:flex-start}
 #log .my{background:var(--cab);color:#fff;align-self:flex-end}
+#log .wait{opacity:.6}
 #log .tip{background:none;color:var(--soft);align-self:center;text-align:center;font-size:15px}
 #quick{display:flex;gap:8px;overflow-x:auto;padding:4px 18px 8px;flex:none}
 #quick button{flex:none;min-height:44px;padding:6px 14px;font-weight:500;background:var(--tint);font-size:15px}
@@ -114,7 +115,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
       rows.push(n);
       const come = () => { if (n.status === 'open') Object.assign(n, { status: 'matched', matchedAt: Date.now(), senior: '가상' }), bot(n, 'senior', '안녕하세요. 정확한 목적지를 알려 주세요.', 700); };
       n.come = come; setTimeout(come, 8000);
-      return { id: n.id, token: 'demo' };
+      return { id: n.id, token: 'demo', room: { ...n, msgs: [] } };
     }
     if (!r) fail(404, '취소되었거나 끝난 신청입니다.');
     if (method === 'GET') return { ...r, msgs: [...r.msgs] };
@@ -123,13 +124,14 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
       if (r.status !== 'open') fail(409, '다른 선배가 먼저 들어갔거나 취소된 방입니다.');
       Object.assign(r, { status: 'matched', matchedAt: Date.now(), senior: body.nick });
       bot(r, 'junior', '안녕하세요! 도착지 근처 지하철역 앞으로 부탁드려요.', 1500);
-      return { id: r.id, token: 'demo' };
+      return { id: r.id, token: 'demo', room: { ...r, msgs: [] } };
     }
     if (action === 'messages') {
       const me = r.role || 'senior', first = !r.msgs.some((m) => m.role === me);
-      r.msgs.push({ id: ++mid, role: me, body: body.body, at: Date.now() });
+      const sent = { id: ++mid, role: me, body: body.body, at: Date.now() };
+      r.msgs.push(sent);
       if (first) bot(r, me === 'junior' ? 'senior' : 'junior', me === 'junior' ? '네, 택시 불렀어요. 5분 뒤에 도착합니다. (예시 답장)' : '고맙습니다! 기다릴게요. (예시 답장)', 1800);
-      return { ok: true };
+      return sent;
     }
     if (action === 'release') { r.status = 'open'; r.msgs = []; if (r.come) setTimeout(r.come, 8000); return { ok: true }; }
   };
@@ -314,62 +316,96 @@ function drawChat() {
   $('c-road').textContent = `${r.from}에서 ${r.to}, ${won(r.fare)}`;
   const log = $('log'), old = log._h;
   put(log, `<p class="tip">${role === 'junior' ? '내릴 곳을 역이나 건물 이름으로 알려 주세요. 선배의 신원은 확인되지 않았으니 집 호수는 말하지 마세요.' : '후배의 정확한 목적지를 확인하고 택시를 불러 주세요.'} 다른 이용자는 이 대화를 볼 수 없습니다.</p>`
-    + r.msgs.map((x) => `<p${x.role === role ? ' class="my"' : ''}>${esc(x.body)}</p>`).join(''));
+    + r.msgs.map((x) => `<p${x.role === role ? ' class="my"' : ''}>${esc(x.body)}</p>`).join('')
+    + sending.filter((x) => x.id === chat).map((x) => `<p class="my wait">${esc(x.body)}</p>`).join(''));
   if (old !== log._h) log.scrollTop = log.scrollHeight;
   put($('quick'), quick[role].map((q) => `<button type="button" data-quick="${esc(q)}">${esc(q.trim())}</button>`).join(''));
   const last = r.msgs.at(-1)?.id;
   if (last && seen[chat] !== last) { seen[chat] = last; saveMine(); }
 }
 function openChat(id) {
-  chat = id; $('c-body').value = ''; $('log')._h = null;
+  chat = id; $('c-body').value = ''; $('log')._h = null; talkAt = Date.now();
   if (!$('d-chat').open) open('d-chat');
   drawChat(); draw();
 }
 $('d-chat').addEventListener('close', () => { chat = null; draw(); });
-$('f-chat').onsubmit = async (e) => {
+let sending = []; // 화면에 먼저 보여 주고 순서대로 전송
+let line = Promise.resolve();
+$('f-chat').onsubmit = (e) => {
   e.preventDefault();
-  const m = mine.find((x) => x.id === chat), box = $('c-body'), body = box.value.trim(), b = e.target.querySelector('.go'), err = $('d-chat').querySelector('.err');
-  if (!m || !body || b.disabled) return;
-  b.disabled = true; err.textContent = '';
-  try {
-    await call('POST', `/${m.id}/messages`, { body: { body }, token: m.token });
-    box.value = '';
-  } catch (x) { err.textContent = x.status ? x.message : '보내지 못했습니다. 다시 시도하세요.'; }
-  b.disabled = false; box.focus();
-  sync(false);
+  const m = mine.find((x) => x.id === chat), box = $('c-body'), body = box.value.trim(), err = $('d-chat').querySelector('.err');
+  if (!m || !body) return;
+  const item = { id: m.id, body };
+  sending.push(item); talkAt = Date.now();
+  box.value = ''; box.focus(); err.textContent = '';
+  drawChat();
+  line = line.then(async () => {
+    try {
+      const r = await call('POST', `/${m.id}/messages`, { body: { body }, token: m.token });
+      const room = info[m.id];
+      if (room?.status === 'matched' && !room.msgs.some((x) => x.id === r.id)) { room.msgs.push(r); room.msgs.sort((x, y) => x.id - y.id); }
+    } catch (x) {
+      if (chat === m.id) {
+        err.textContent = x.status ? x.message : '보내지 못했습니다. 다시 시도하세요.';
+        if (!box.value) box.value = body; // 쓴 내용 되돌리기
+      }
+    }
+    sending = sending.filter((x) => x !== item);
+    if (chat) drawChat();
+    syncRooms();
+  });
 };
 
-let busy = false, again = null, listAt = 0, roomAt = 0;
-async function sync(all = true) { // all=false면 내 방만
-  if (busy) { again = again || all; return; }
-  busy = true; again = null; roomAt = Date.now();
-  if (all) listAt = Date.now();
-  try {
-    if (all) data = await call('GET', '');
-    await Promise.all(mine.map(async (m) => {
-      const before = info[m.id]?.status;
-      try {
-        const r = await call('GET', '/' + m.id, { token: m.token });
-        if (!mine.includes(m)) return;
-        info[m.id] = r;
-        if (m.role === 'junior' && before === 'open' && r.status === 'matched') {
-          navigator.vibrate?.(200); listAt = 0;
-          if (!document.querySelector('dialog[open]')) openChat(m.id); else toast('선배가 들어왔습니다.');
-        }
-        if (chat === m.id && r.status === 'open') { $('d-chat').close(); toast('선배가 방에서 나갔습니다. 다른 선배를 기다립니다.'); listAt = 0; }
-      } catch (e) {
-        if (e.status !== 404) throw e;
-        if (!mine.includes(m)) return;
-        drop(m.id); listAt = 0;
-        toast(m.role === 'junior' ? '방이 없어졌거나 이용 시간이 끝났습니다.' : '후배가 방을 없앴거나 다른 선배를 찾습니다.');
-      }
-    }));
-    $('net').hidden = true;
-  } catch { $('net').hidden = false; }
-  busy = false;
-  draw(); if (chat) drawChat();
-  if (again !== null) sync(again);
+// 목록과 내 방을 따로 읽음. 목록이 느려도 채팅은 안 기다림
+const once = (fn) => { // 겹쳐 부르면 끝난 뒤 한 번만 더
+  let run = null, more = false;
+  return () => {
+    if (run) { more = true; return run; }
+    return run = (async () => { do { more = false; await fn(); } while (more); })().finally(() => { run = null; });
+  };
+};
+let listAt = 0, roomAt = 0, talkAt = 0; // talkAt: 마지막 대화 시각
+const online = (ok) => { $('net').hidden = ok; };
+
+const syncList = once(async () => {
+  listAt = Date.now();
+  try { data = await call('GET', ''); online(true); } catch { online(false); }
+  draw();
+});
+
+const syncRooms = once(async () => {
+  roomAt = Date.now();
+  await Promise.all(mine.map(async (m) => {
+    const old = info[m.id];
+    try {
+      const r = await call('GET', '/' + m.id, { token: m.token });
+      if (!mine.includes(m)) return;
+      online(true);
+      setRoom(m, r, old);
+    } catch (e) {
+      if (e.status !== 404) return online(false);
+      if (!mine.includes(m)) return;
+      drop(m.id); syncList();
+      toast(m.role === 'junior' ? '방이 없어졌거나 이용 시간이 끝났습니다.' : '후배가 방을 없앴거나 다른 선배를 찾습니다.');
+    }
+  }));
+  draw();
+});
+
+function setRoom(m, r, old) {
+  // 읽는 사이 내가 보낸 메시지가 사라져 보이지 않게 합침
+  const cur = info[m.id], last = r.msgs.at(-1)?.id || 0;
+  if (cur?.status === 'matched' && r.status === 'matched' && cur.senior === r.senior) r.msgs.push(...cur.msgs.filter((x) => x.id > last));
+  if (r.msgs.length > (old?.msgs.length || 0)) talkAt = Date.now();
+  info[m.id] = r;
+  if (m.role === 'junior' && old?.status === 'open' && r.status === 'matched') {
+    navigator.vibrate?.(200); talkAt = Date.now(); syncList();
+    if (!document.querySelector('dialog[open]')) openChat(m.id); else toast('선배가 들어왔습니다.');
+  }
+  if (chat === m.id && r.status === 'open') { $('d-chat').close(); toast('선배가 방에서 나갔습니다. 다른 선배를 기다립니다.'); syncList(); }
+  if (chat === m.id) drawChat();
 }
+const sync = () => Promise.all([syncList(), syncRooms()]);
 
 const open = (id) => { const d = $(id); d.querySelectorAll('.err').forEach((x) => x.replaceChildren()); d.showModal(); };
 const recall = (p) => { if (!$(p + '-nick').value) $(p + '-nick').value = store.get('nick', ''); };
@@ -417,15 +453,16 @@ function onSend(form, role, path) {
     const body = Object.fromEntries(new FormData(f));
     if (role === 'junior') body.fare = Number(body.fare);
     if (!body.who) Object.assign(body, passed);
-    b.disabled = true; err.textContent = '';
+    const label = b.textContent;
+    b.disabled = true; b.textContent = '잠시만요...'; err.textContent = '';
     try {
-      const r = await call('POST', path(), { body });
-      mine.push({ ...r, role }); saveMine();
+      const { room, ...r } = await call('POST', path(), { body });
+      mine.push({ ...r, role }); info[r.id] = room; saveMine();
       store.set('nick', body.nick);
       passed = { who: body.who, answer: body.answer };
       if (!window.demoCall) store.set('quiz', passed);
       f.reset(); f.closest('dialog').close();
-      await sync();
+      draw(); syncList(); // 응답에 방 정보가 있어서 바로 그림
       if (role === 'senior') openChat(r.id); else $('mine').scrollIntoView({ block: 'center' });
     } catch (x) {
       err.textContent = x.status ? x.message : '연결하지 못했습니다. 다시 시도하세요.';
@@ -435,7 +472,7 @@ function onSend(form, role, path) {
         drawQuiz(role === 'junior' ? 'a' : 'g', role === 'junior' ? ['student'] : ['student', 'alumni'], body.who);
       }
     }
-    b.disabled = false;
+    b.disabled = false; b.textContent = label;
   };
 }
 onSend('f-ask', 'junior', () => '');
@@ -472,13 +509,13 @@ document.addEventListener('click', async (e) => {
 });
 
 sync();
-// 목록 20초, 내 방 6초, 채팅 중 3초. 무료 요청 한도 아끼려고 나눔
+// 대화 중 1초, 채팅창만 열려 있으면 3초, 방만 있으면 4초, 목록 15초. 무료 한도 아끼려고 나눔
 setInterval(() => {
   if (document.hidden) return;
-  const now = Date.now();
-  if (now - listAt > 20000) sync();
-  else if (mine.length && now - roomAt > (chat ? 3000 : 6000)) sync(false);
-}, 1000);
+  const now = Date.now(), gap = !chat ? 4000 : now - talkAt < 45000 ? 1000 : 3000;
+  if (now - listAt > 15000) syncList();
+  if (mine.length && now - roomAt >= gap) syncRooms();
+}, 250);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 }
 </script>

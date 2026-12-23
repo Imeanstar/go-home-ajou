@@ -52,7 +52,8 @@ const next = await api('POST', p + '/join', { ...give, who: 'student', answer: '
 assert.equal(next.s, 201);
 assert.deepEqual((await api('GET', p, null, auth(next.d.token))).d.msgs, []);
 
-// 방 쓸어담기 제한 (1분 5회)
+// 방 쓸어담기 제한 (1분 5회). 여기까지 4번 들어감
+assert.equal((await api('POST', p + '/join', give)).s, 409);
 assert.equal((await api('POST', p + '/join', give)).s, 429);
 
 assert.equal((await api('DELETE', p, null, { 'x-admin-code': 'no' })).s, 403);

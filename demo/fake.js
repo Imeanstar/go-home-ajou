@@ -29,7 +29,7 @@
       rows.push(n);
       const come = () => { if (n.status === 'open') Object.assign(n, { status: 'matched', matchedAt: Date.now(), senior: '가상' }), bot(n, 'senior', '안녕하세요. 정확한 목적지를 알려 주세요.', 700); };
       n.come = come; setTimeout(come, 8000);
-      return { id: n.id, token: 'demo' };
+      return { id: n.id, token: 'demo', room: { ...n, msgs: [] } };
     }
     if (!r) fail(404, '취소되었거나 끝난 신청입니다.');
     if (method === 'GET') return { ...r, msgs: [...r.msgs] };
@@ -38,13 +38,14 @@
       if (r.status !== 'open') fail(409, '다른 선배가 먼저 들어갔거나 취소된 방입니다.');
       Object.assign(r, { status: 'matched', matchedAt: Date.now(), senior: body.nick });
       bot(r, 'junior', '안녕하세요! 도착지 근처 지하철역 앞으로 부탁드려요.', 1500);
-      return { id: r.id, token: 'demo' };
+      return { id: r.id, token: 'demo', room: { ...r, msgs: [] } };
     }
     if (action === 'messages') {
       const me = r.role || 'senior', first = !r.msgs.some((m) => m.role === me);
-      r.msgs.push({ id: ++mid, role: me, body: body.body, at: Date.now() });
+      const sent = { id: ++mid, role: me, body: body.body, at: Date.now() };
+      r.msgs.push(sent);
       if (first) bot(r, me === 'junior' ? 'senior' : 'junior', me === 'junior' ? '네, 택시 불렀어요. 5분 뒤에 도착합니다. (예시 답장)' : '고맙습니다! 기다릴게요. (예시 답장)', 1800);
-      return { ok: true };
+      return sent;
     }
     if (action === 'release') { r.status = 'open'; r.msgs = []; if (r.come) setTimeout(r.come, 8000); return { ok: true }; }
   };
