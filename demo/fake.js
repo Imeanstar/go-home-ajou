@@ -17,10 +17,10 @@
     await new Promise((r) => setTimeout(r, 120));
     const [, rid, action] = path.split('/');
     const r = rows.find((x) => x.id === rid);
-    const open = rows.filter((x) => x.status === 'open'), matched = rows.filter((x) => x.status === 'matched');
+    const open = rows.filter((x) => x.status === 'open'), matched = rows.filter((x) => x.status !== 'open');
     if (method === 'GET' && !rid) return {
       open: open.map((x) => ({ ...x })),
-      matched: matched.map((x) => ({ ...x, at: x.matchedAt })).sort((a, b) => b.at - a.at),
+      matched: matched.map((x) => ({ ...x, at: x.matchedAt, done: x.status === 'done' })).sort((a, b) => b.at - a.at),
       counts: { open: open.length, matched: matched.length },
     };
     if (body?.who && body.answer !== { student: '종합관', alumni: '김상배' }[body.who]) fail(403, '퀴즈 정답이 아닙니다. 다시 고르세요.');
@@ -47,6 +47,7 @@
       if (first) bot(r, me === 'junior' ? 'senior' : 'junior', me === 'junior' ? '네, 택시 불렀어요. 5분 뒤에 도착합니다. (예시 답장)' : '고맙습니다! 기다릴게요. (예시 답장)', 1800);
       return sent;
     }
+    if (action === 'done') { r.status = 'done'; r.msgs = []; return { ok: true }; }
     if (action === 'release') { r.status = 'open'; r.msgs = []; if (r.come) setTimeout(r.come, 8000); return { ok: true }; }
   };
 }

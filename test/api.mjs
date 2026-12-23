@@ -52,6 +52,21 @@ const next = await api('POST', p + '/join', { ...give, who: 'student', answer: '
 assert.equal(next.s, 201);
 assert.deepEqual((await api('GET', p, null, auth(next.d.token))).d.msgs, []);
 
+// 도착하면 방과 대화 삭제, 완료 기록만 남음
+const nx = auth(next.d.token);
+assert.equal((await say(jr, '도착 전 대화')).s, 201);
+assert.equal((await api('POST', p + '/done', null, nx)).s, 404); // 선배는 못 끝냄
+assert.equal((await api('POST', p + '/done', null, jr)).s, 200);
+assert.equal((await api('POST', p + '/done', null, jr)).s, 404);
+assert.equal((await api('GET', p, null, jr)).s, 404);
+const after = (await api('GET', p, null, nx)).d;
+assert.deepEqual([after.status, after.msgs, after.nick], ['done', [], null]);
+assert.equal((await say(nx, '끝난 방')).s, 409);
+assert.equal((await api('POST', p + '/release', null, nx)).s, 409);
+const l = (await api('GET')).d;
+assert.equal(l.counts.matched, base.matched + 1);
+assert.equal(l.matched.find((x) => x.id === a.d.id).done, true);
+
 // 방 쓸어담기 제한 (1분 5회). 여기까지 4번 들어감
 assert.equal((await api('POST', p + '/join', give)).s, 409);
 assert.equal((await api('POST', p + '/join', give)).s, 429);

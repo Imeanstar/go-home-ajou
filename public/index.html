@@ -129,7 +129,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
       <li>비밀번호나 인증번호를 묻는 사람에게 답하지 마세요.</li>
       <li>퀴즈는 신원을 보증하지 않습니다. 목적지는 역이나 건물 이름으로 말하고, 집 호수는 말하지 마세요.</li>
       <li>택시를 타기 전에 차량번호를 확인하세요.</li>
-      <li>매칭 정보와 대화는 24시간이 지나면 삭제합니다.</li>
+      <li>후배가 '집에 도착했어요'를 누르면 방과 대화를 삭제합니다. 누르지 않아도 24시간이 지나면 삭제합니다.</li>
       <li>아주대학교 공식 서비스가 아닙니다.</li></ul>
       <button class="text" id="admin" style="padding-left:0">운영자 모드</button></div>
   </section>
@@ -223,7 +223,7 @@ function draw() {
          <p class="sub">${esc(r.nick)}, ${ago(r.at)} 신청</p>
          <div class="acts">${own.has(r.id) ? '<b>내 방입니다</b>' : `<button class="go" data-give="${esc(r.id)}">채팅방 들어가기</button>`}
          ${admin ? `<button class="line" data-del="${esc(r.id)}">삭제</button>` : ''}</div></li>`
-      : `<li>${road(r)}<p class="sub">${ago(r.at)} 매칭</p>
+      : `<li>${road(r)}<p class="sub">${r.done ? '집에 도착했습니다' : `${ago(r.at)} 매칭`}</p>
          ${admin ? `<div class="acts"><button class="line" data-del="${esc(r.id)}">삭제</button></div>` : ''}</li>`);
     put($('list'), rows.join('') || `<li class="none">${tab === 'open' ? '지금 기다리는 후배가 없습니다.' : '최근 24시간 안에 매칭된 방이 없습니다.'}</li>`);
   }
@@ -239,10 +239,13 @@ function card(m, r) {
   if (r.status === 'open')
     return `<div class="me"><h2>선배를 기다리고 있습니다</h2>${road(r)}<p>${won(r.fare)}. 선배가 들어오면 채팅방이 열립니다. 화면을 켜 두세요.</p>
       <div class="acts">${btn('cancel', '방 없애기', 'line')}</div></div>`;
+  if (r.status === 'done')
+    return `<div class="me"><h2>후배가 집에 도착했습니다</h2>${road(r)}<p>택시를 불러 주셔서 고맙습니다. 채팅방과 대화는 삭제했습니다.</p>
+      <div class="acts"><button class="line" data-act="hide" data-id="${id}">닫기</button></div></div>`;
   const me = m.role, n = r.msgs.filter((x) => x.role !== me && x.id > (seen[m.id] || 0)).length;
   return `<div class="me"><h2>${me === 'junior' ? `${esc(r.senior)} 선배가 들어왔습니다` : `${esc(r.nick)} 후배와 매칭되었습니다`}</h2>${road(r)}
-    <div class="acts"><button class="go" data-chat="${id}">채팅방 열기${n ? ` (새 메시지 ${n})` : ''}</button>${btn('done', me === 'junior' ? '집에 도착했어요' : '다 끝났어요', 'line')}
-    ${btn('release', me === 'junior' ? '다른 선배 찾기' : '방 나가기', 'text')}${me === 'junior' ? btn('cancel', '방 없애기', 'text') : ''}</div></div>`;
+    <div class="acts"><button class="go" data-chat="${id}">채팅방 열기${n ? ` (새 메시지 ${n})` : ''}</button>${me === 'junior' ? btn('done', '집에 도착했어요', 'line') : ''}
+    ${btn('release', me === 'junior' ? '다른 선배 찾기' : '방 나가기', 'text')}${me === 'junior' ? btn('cancel', '방 없애기', 'text') : btn('hide', '내 화면에서 지우기', 'text')}</div></div>`;
 }
 
 const drop = (id) => {
@@ -348,6 +351,7 @@ function setRoom(m, r, old) {
     navigator.vibrate?.(200); talkAt = Date.now(); syncList();
     if (!document.querySelector('dialog[open]')) openChat(m.id); else toast('선배가 들어왔습니다.');
   }
+  if (r.status === 'done' && old.status === 'matched') { if (chat === m.id) $('d-chat').close(); toast('후배가 집에 도착했습니다.'); syncList(); }
   if (chat === m.id && r.status === 'open') { $('d-chat').close(); toast('선배가 방에서 나갔습니다. 다른 선배를 기다립니다.'); syncList(); }
   if (chat === m.id) drawChat();
 }
@@ -439,6 +443,7 @@ document.addEventListener('click', async (e) => {
   }
   if (!del && !act) return;
   // 되돌릴 수 없는 건 두 번 눌러야 실행
+  if (act === 'hide' && info[id]?.status === 'done') { drop(id); return draw(); }
   if (!b.dataset.sure) { b.dataset.sure = 1; const t = b.textContent; b.textContent = '한 번 더 누르세요'; setTimeout(() => { delete b.dataset.sure; b.textContent = t; }, 3000); return; }
   b.disabled = true;
   try {
@@ -447,6 +452,7 @@ document.addEventListener('click', async (e) => {
       const m = mine.find((x) => x.id === id);
       if (act === 'cancel') await call('DELETE', '/' + id, { token: m.token });
       if (act === 'release') await call('POST', `/${id}/release`, { token: m.token });
+      if (act === 'done') { await call('POST', `/${id}/done`, { token: m.token }); toast('방과 대화를 삭제했습니다. 푹 쉬세요.'); }
       if (act !== 'release' || m.role === 'senior') drop(id);
     }
   } catch (x) { toast(x.status ? x.message : '연결하지 못했습니다. 다시 시도하세요.'); }
