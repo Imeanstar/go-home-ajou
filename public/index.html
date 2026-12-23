@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>집가고싶은아주인</title>
+<meta name="claude:search" content="집에 가고 싶은 후배와 택시를 대신 불러 주는 선배를 잇는 매칭 게시판이다. 후배가 출발 위치, 도착 동네, 예상 요금으로 방을 만들면 선배가 1:1 채팅방에 들어가 택시를 부른다. 파란 배경에 흰 택시 그림과 매칭 전, 매칭 완료 목록이 있다. 택시팟, 귀가 지원.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f131c);--ink:light-dark(#10182b,#f2f5fb);--soft:light-dark(#566074,#a9b3c6);--line:light-dark(#d9dfea,#2b3447);--card:light-dark(#fff,#181e2b);--tint:light-dark(#e2ecff,#172a4d);--red:light-dark(#b3261e,#ff9a8f);--cab:#0b5bd3;--sun:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans KR',system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,.led,.fare{font-family:'Do Hyeon','IBM Plex Sans KR',sans-serif;font-weight:400;line-height:1.1;margin:0}
+p{margin:0}
+.in{max-width:1080px;margin:auto;padding-inline:max(5vw,16px)}
+.hero{background:var(--cab);color:#fff;border-bottom:14px solid #10182b}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:end;padding-top:32px}
+.hero h1{font-size:clamp(38px,5.6vw,52px);white-space:nowrap}
+.hero p{margin:10px 0 20px;font-size:17px;max-width:26em}
+.hero .txt{padding-bottom:32px}
+.hero svg{display:block;width:100%}
+.led{fill:#ffb13d;font-size:34px}
+button,input,select{font:inherit;color:inherit}
+button,.btn{min-height:48px;padding:10px 20px;border-radius:12px;border:2px solid transparent;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid light-dark(#1d5fd6,#8ab6ff);outline-offset:2px}
+.main{background:var(--sun);color:#10182b}
+.go{background:var(--cab);color:#fff}
+.line{background:none;border-color:var(--line)}
+.text{background:none;padding:10px 8px;text-decoration:underline;font-weight:500;color:var(--soft)}
+section{padding-block:32px}
+h2{font-size:30px;margin-bottom:16px}
+#mine:empty{display:none}
+#mine{background:var(--tint)}
+.me+.me{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
+.me h2{margin-bottom:6px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.tabs button{background:var(--tint)}
+.tabs [aria-selected=true]{background:var(--ink);color:var(--bg)}
+#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}
+#list li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px}
+#list .none{grid-column:1/-1;padding:36px 18px;text-align:center;color:var(--soft)}
+.road{font-size:19px;font-weight:700;line-height:1.35}
+.road i{font-style:normal;color:var(--soft);font-weight:400}
+.fare{font-size:27px}
+.sub{color:var(--soft);font-size:14px}
+li .acts{margin-top:auto;padding-top:8px}
+li .go{flex:1}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:28px;border-top:1px solid var(--line)}
+.how ol,.how ul{margin:0;padding-left:1.2em}.how li+li{margin-top:6px}
+dialog{width:min(480px,calc(100% - 24px));max-height:calc(100% - 24px);border:0;border-radius:20px;padding:24px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#000a}
+form,#login{display:grid;gap:14px}[hidden]{display:none!important}#login h2{margin:0}#gbtn{min-height:44px;color-scheme:light}
+label{display:grid;gap:4px;font-weight:500}
+label small{font-weight:400;color:var(--soft);font-size:14px}
+input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border-radius:10px;padding:8px 12px;background:var(--bg);width:100%}
+.err{color:var(--red);font-weight:500}.err:empty{display:none}
+#d-chat{padding:0;height:min(680px,calc(100dvh - 24px))}
+#d-chat[open]{display:flex;flex-direction:column}
+#d-chat header{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+#d-chat header h2{font-size:24px;margin:0 0 2px}#d-chat header button{flex:none}
+#log{flex:1;min-height:0;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:8px}
+#log p{max-width:82%;padding:9px 14px;border-radius:16px;background:var(--tint);align-self:flex-start}
+#log .my{background:var(--cab);color:#fff;align-self:flex-end}
+#log .tip{background:none;color:var(--soft);align-self:center;text-align:center;font-size:15px}
+#quick{display:flex;gap:8px;overflow-x:auto;padding:4px 18px 8px;flex:none}
+#quick button{flex:none;min-height:44px;padding:6px 14px;font-weight:500;background:var(--tint);font-size:15px}
+#f-chat{display:flex;gap:8px;padding:8px 18px 16px;flex:none}#f-chat button{flex:none}
+#d-chat .err{padding:0 18px 14px}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50%;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;width:max-content;max-width:90vw}
+#toast:empty{display:none}
+#net{background:#b3261e;color:#fff;text-align:center;padding:8px 16px}
+@media(max-width:640px){.hero .in{grid-template-columns:minmax(0,1fr);gap:0;padding-top:24px}.hero .txt{padding-bottom:4px}.hero svg{max-width:380px;margin:auto}.hero .acts button{flex:1;padding-inline:10px}section{padding-block:26px}}
+</style>
+</head>
+<body>
+<!--DEMO-->
+<p id="net" role="status" hidden>연결이 끊겼습니다. 다시 연결하고 있습니다.</p>
+<header class="hero"><div class="in">
+  <div class="txt">
+    <h1>집가고싶은아주인</h1>
+    <p>후배가 방을 만들면 선배가 들어가서 택시를 불러 줍니다.</p>
+    <div class="acts"><button class="main" id="ask">집에 가고 싶어요</button><button class="main" id="give" style="background:#fff;color:#10182b">택시 불러줄게요</button></div>
+  </div>
+  <svg viewBox="0 0 560 250" role="img" aria-labelledby="cabt"><title id="cabt">지붕 표시등에 대기 인원이 나오는 흰 택시</title>
+    <ellipse cx="285" cy="243" rx="250" ry="7" fill="#08419a"/>
+    <rect x="196" y="6" width="176" height="54" rx="10" fill="#10182b"/><rect x="203" y="13" width="162" height="40" rx="5" fill="#2b2410"/>
+    <text class="led" id="led" x="284" y="45" text-anchor="middle">대기 -</text>
+    <path d="M30 214V166q0-22 26-28l72-14 50-48q14-14 36-14h130q24 0 42 16l54 46 66 12q26 6 28 32l4 46z" fill="#fff"/>
+    <path d="M30 186h507l1 28H30z" fill="#d8dfea"/>
+    <path d="M150 124l42-40q9-8 22-8h54v48zM284 76h56q16 0 28 10l44 38H284z" fill="#33424d"/>
+    <path d="M150 124l42-40q9-8 22-8h14l-46 48zM284 76h24l-24 26z" fill="#5d7280"/>
+    <path d="M276 126v84M140 128v60M420 128v60" stroke="#bcc5d3" stroke-width="3" fill="none"/>
+    <rect x="236" y="138" width="26" height="6" rx="3" fill="#8d97a8"/><rect x="376" y="138" width="26" height="6" rx="3" fill="#8d97a8"/>
+    <path d="M506 144q24 4 27 24h-22q-8-8-5-24z" fill="#ffd35c"/><path d="M30 152h18v24H30z" fill="#d8362a"/>
+    <g fill="#10182b"><circle cx="138" cy="208" r="36"/><circle cx="430" cy="208" r="36"/></g>
+    <g fill="#c5cdd9"><circle cx="138" cy="208" r="18"/><circle cx="430" cy="208" r="18"/></g>
+    <g fill="#7b8597"><circle cx="138" cy="208" r="6"/><circle cx="430" cy="208" r="6"/></g>
+  </svg>
+</div></header>
+
+<div id="mine" aria-live="polite"></div>
+
+<main class="in">
+  <section id="board">
+    <h2>택시를 기다리는 아주인</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-open" aria-controls="list" aria-selected="true">매칭 전</button>
+      <button role="tab" id="t-matched" aria-controls="list" aria-selected="false">매칭 완료</button>
+    </div>
+    <ul id="list"><li class="none">목록을 불러오고 있습니다.</li></ul>
+  </section>
+  <section class="how">
+    <div><h2>이용 방법</h2><ol>
+      <li>후배가 아주대 구글 계정으로 로그인하고 방을 만듭니다.</li>
+      <li>선배가 로그인 없이 그 방에 들어갑니다. 방에는 선배 한 명만 들어갈 수 있습니다.</li>
+      <li>후배가 채팅방에서 정확한 목적지를 알려 줍니다.</li>
+      <li>선배가 자기 택시 앱으로 택시를 부르고 차량번호를 알려 줍니다.</li></ol></div>
+    <div><h2>안전 수칙</h2><ul>
+      <li>목록은 누구나 봅니다. 방을 만들 때는 동네 이름만 쓰세요.</li>
+      <li>비밀번호나 인증번호를 묻는 사람에게 답하지 마세요.</li>
+      <li>선배의 신원은 확인하지 않습니다. 목적지는 역이나 건물 이름으로 말하고, 집 호수는 말하지 마세요.</li>
+      <li>택시를 타기 전에 차량번호를 확인하세요.</li>
+      <li>매칭 정보와 대화는 24시간이 지나면 삭제합니다.</li>
+      <li>아주대학교 공식 서비스가 아닙니다.</li></ul>
+      <button class="text" id="admin" style="padding-left:0">운영자 모드</button></div>
+  </section>
+</main>
+
+<dialog id="d-ask" aria-label="방 만들기"><div id="login">
+  <h2 id="h-login">아주대 계정 확인</h2>
+  <p>재학생만 방을 만들 수 있습니다. 아주대 구글 계정(@ajou.ac.kr)으로 로그인하세요.</p>
+  <div id="gbtn"></div>
+  <p class="sub">이메일과 이름은 저장하지 않습니다. 선배에게도 보이지 않습니다.</p>
+  <p class="err" role="alert"></p>
+  <button type="button" class="line" data-close>닫기</button>
+</div><form id="f-ask" hidden>
+  <h2 id="h-ask" style="margin:0">방 만들기</h2>
+  <p class="sub" id="a-who" style="margin-top:-8px"></p>
+  <label>닉네임<input id="a-nick" name="nick" maxlength="12" required autocomplete="off"></label>
+  <label>출발 위치<input id="a-from" name="from" maxlength="30" required placeholder="예: 정문 앞"></label>
+  <label>도착 동네<small>정확한 목적지는 채팅방에서 말하세요.</small><input id="a-to" name="to" maxlength="30" required placeholder="예: 영통구 망포동"></label>
+  <label>예상 요금(원)<small>택시 앱에서 확인한 금액을 쓰세요.</small><input id="a-fare" name="fare" type="number" inputmode="numeric" min="1000" max="100000" step="100" required placeholder="12000"></label>
+  <label>메모(선택)<input id="a-note" name="note" maxlength="80" placeholder="예: 친구 1명과 같이 탑니다"></label>
+  <p class="err" role="alert"></p>
+  <div class="acts" style="margin:0"><button class="go">방 만들기</button><button type="button" class="line" data-close>닫기</button></div>
+</form></dialog>
+
+<dialog id="d-give" aria-labelledby="h-give"><form id="f-give">
+  <h2 id="h-give" style="margin:0">채팅방 들어가기</h2>
+  <p id="g-who"></p>
+  <label>닉네임<input id="g-nick" name="nick" maxlength="12" required autocomplete="off"></label>
+  <p class="sub">들어가면 이 후배와 매칭됩니다. 택시를 불러 줄 수 있을 때 들어가세요.</p>
+  <p class="err" role="alert"></p>
+  <div class="acts" style="margin:0"><button class="go">들어가기</button><button type="button" class="line" data-close>닫기</button></div>
+</form></dialog>
+
+<dialog id="d-chat" aria-labelledby="h-chat">
+  <header><div><h2 id="h-chat"></h2><p class="sub" id="c-road"></p></div><button type="button" class="line" data-close>닫기</button></header>
+  <div id="log" role="log" tabindex="0" aria-label="대화"></div>
+  <div id="quick"></div>
+  <form id="f-chat"><input id="c-body" maxlength="300" required autocomplete="off" aria-label="메시지" placeholder="메시지"><button class="go">보내기</button></form>
+  <p class="err" role="alert"></p>
+</dialog>
+
+<dialog id="d-admin" aria-labelledby="h-admin"><form id="f-admin">
+  <h2 id="h-admin" style="margin:0">운영자 모드</h2>
+  <label>운영자 코드<small>부적절한 신청을 삭제할 수 있습니다.</small><input id="m-code" type="password" required autocomplete="off"></label>
+  <div class="acts" style="margin:0"><button class="go">켜기</button><button type="button" class="line" data-close>닫기</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const won = (n) => Number(n).toLocaleString('ko-KR') + '원';
+const ago = (t) => {
+  const m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+  return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 전`;
+};
+const road = (r) => `<p class="road">${esc(r.from)} <i>에서</i> ${esc(r.to)}</p>`;
+
+// 저장소 막힌 브라우저 대비
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+// 체험판은 window.demoCall을 끼워 넣음
+const call = window.demoCall || (async (method, path, { body, token, admin } = {}) => {
+  const headers = {};
+  if (body) headers['content-type'] = 'application/json';
+  if (token) headers.authorization = 'Bearer ' + token;
+  if (admin) headers['x-admin-code'] = encodeURI(admin);
+  const r = await fetch('/api/requests' + path, { method, headers, body: body && JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || '요청을 처리하지 못했습니다.'), { status: r.status });
+  return d;
+});
+
+let tab = 'open', data = null, picked = null, admin = null;
+let mine = window.demoCall ? [] : store.get('mine', []); // {id, token, role}
+const info = {}; // id -> 상세
+let chat = null; // 열린 방
+let seen = window.demoCall ? {} : store.get('seen', {}); // 방별 마지막으로 본 메시지
+const saveMine = () => { if (!window.demoCall) { store.set('mine', mine); store.set('seen', seen); } };
+const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } }; // 바뀐 것만 다시 그림
+
+let tm;
+const toast = (s) => { $('toast').textContent = s; clearTimeout(tm); tm = setTimeout(() => $('toast').textContent = '', 4000); };
+
+function draw() {
+  if (data) {
+    $('led').textContent = `대기 ${data.counts.open}명`;
+    $('t-open').textContent = `매칭 전 ${data.counts.open}`;
+    $('t-matched').textContent = `매칭 완료 ${data.counts.matched.toLocaleString('ko-KR')}`;
+    const own = new Set(mine.map((m) => m.id));
+    const rows = data[tab].map((r) => tab === 'open'
+      ? `<li>${road(r)}<p class="fare">${won(r.fare)}</p>${r.note ? `<p>${esc(r.note)}</p>` : ''}
+         <p class="sub">${esc(r.nick)}, ${ago(r.at)} 신청</p>
+         <div class="acts">${own.has(r.id) ? '<b>내 방입니다</b>' : `<button class="go" data-give="${esc(r.id)}">채팅방 들어가기</button>`}
+         ${admin ? `<button class="line" data-del="${esc(r.id)}">삭제</button>` : ''}</div></li>`
+      : `<li>${road(r)}<p class="sub">${ago(r.at)} 매칭</p>
+         ${admin ? `<div class="acts"><button class="line" data-del="${esc(r.id)}">삭제</button></div>` : ''}</li>`);
+    put($('list'), rows.join('') || `<li class="none">${tab === 'open' ? '지금 기다리는 후배가 없습니다.' : '최근 24시간 안에 매칭된 방이 없습니다.'}</li>`);
+  }
+  for (const t of ['open', 'matched']) $('t-' + t).setAttribute('aria-selected', t === tab);
+  const parts = mine.filter((m) => info[m.id]).map((m) => card(m, info[m.id]));
+  put($('mine'), parts.length ? `<section class="in">${parts.join('')}</section>` : '');
+  $('ask').disabled = mine.some((m) => m.role === 'junior');
+}
+
+function card(m, r) {
+  const id = esc(m.id);
+  const btn = (act, label, cls) => `<button class="${cls}" data-act="${act}" data-id="${id}">${label}</button>`;
+  if (r.status === 'open')
+    return `<div class="me"><h2>선배를 기다리고 있습니다</h2>${road(r)}<p>${won(r.fare)}. 선배가 들어오면 채팅방이 열립니다. 화면을 켜 두세요.</p>
+      <div class="acts">${btn('cancel', '방 없애기', 'line')}</div></div>`;
+  const me = m.role, n = r.msgs.filter((x) => x.role !== me && x.id > (seen[m.id] || 0)).length;
+  return `<div class="me"><h2>${me === 'junior' ? `${esc(r.senior)} 선배가 들어왔습니다` : `${esc(r.nick)} 후배와 매칭되었습니다`}</h2>${road(r)}
+    <div class="acts"><button class="go" data-chat="${id}">채팅방 열기${n ? ` (새 메시지 ${n})` : ''}</button>${btn('done', me === 'junior' ? '집에 도착했어요' : '다 끝났어요', 'line')}
+    ${btn('release', me === 'junior' ? '다른 선배 찾기' : '방 나가기', 'text')}${me === 'junior' ? btn('cancel', '방 없애기', 'text') : ''}</div></div>`;
+}
+
+const drop = (id) => {
+  mine = mine.filter((m) => m.id !== id); delete info[id]; delete seen[id]; saveMine();
+  if (chat === id) $('d-chat').close();
+};
+
+// 채팅방
+const quick = {
+  junior: ['지금 출발 위치에 있어요', '택시 탔어요', '잘 도착했어요. 고맙습니다!'],
+  senior: ['정확한 목적지를 알려 주세요', '택시 불렀어요. 차량번호는 ', '조심히 들어가세요'],
+};
+function drawChat() {
+  const r = info[chat], role = mine.find((m) => m.id === chat)?.role;
+  if (!r || r.status !== 'matched') return;
+  $('h-chat').textContent = role === 'junior' ? `${r.senior} 선배` : `${r.nick} 후배`;
+  $('c-road').textContent = `${r.from}에서 ${r.to}, ${won(r.fare)}`;
+  const log = $('log'), old = log._h;
+  put(log, `<p class="tip">${role === 'junior' ? '내릴 곳을 역이나 건물 이름으로 알려 주세요. 선배의 신원은 확인되지 않았으니 집 호수는 말하지 마세요.' : '후배의 정확한 목적지를 확인하고 택시를 불러 주세요.'} 다른 이용자는 이 대화를 볼 수 없습니다.</p>`
+    + r.msgs.map((x) => `<p${x.role === role ? ' class="my"' : ''}>${esc(x.body)}</p>`).join(''));
+  if (old !== log._h) log.scrollTop = log.scrollHeight;
+  put($('quick'), quick[role].map((q) => `<button type="button" data-quick="${esc(q)}">${esc(q.trim())}</button>`).join(''));
+  const last = r.msgs.at(-1)?.id;
+  if (last && seen[chat] !== last) { seen[chat] = last; saveMine(); }
+}
+function openChat(id) {
+  chat = id; $('c-body').value = ''; $('log')._h = null;
+  if (!$('d-chat').open) open('d-chat');
+  drawChat(); draw();
+}
+$('d-chat').addEventListener('close', () => { chat = null; draw(); });
+$('f-chat').onsubmit = async (e) => {
+  e.preventDefault();
+  const m = mine.find((x) => x.id === chat), box = $('c-body'), body = box.value.trim(), b = e.target.querySelector('.go'), err = $('d-chat').querySelector('.err');
+  if (!m || !body || b.disabled) return;
+  b.disabled = true; err.textContent = '';
+  try {
+    await call('POST', `/${m.id}/messages`, { body: { body }, token: m.token });
+    box.value = '';
+  } catch (x) { err.textContent = x.status ? x.message : '보내지 못했습니다. 다시 시도하세요.'; }
+  b.disabled = false; box.focus();
+  sync(false);
+};
+
+let busy = false, again = null, listAt = 0, roomAt = 0;
+async function sync(all = true) { // all=false면 내 방만
+  if (busy) { again = again || all; return; }
+  busy = true; again = null; roomAt = Date.now();
+  if (all) listAt = Date.now();
+  try {
+    if (all) data = await call('GET', '');
+    await Promise.all(mine.map(async (m) => {
+      const before = info[m.id]?.status;
+      try {
+        const r = await call('GET', '/' + m.id, { token: m.token });
+        if (!mine.includes(m)) return;
+        info[m.id] = r;
+        if (m.role === 'junior' && before === 'open' && r.status === 'matched') {
+          navigator.vibrate?.(200); listAt = 0;
+          if (!document.querySelector('dialog[open]')) openChat(m.id); else toast('선배가 들어왔습니다.');
+        }
+        if (chat === m.id && r.status === 'open') { $('d-chat').close(); toast('선배가 방에서 나갔습니다. 다른 선배를 기다립니다.'); listAt = 0; }
+      } catch (e) {
+        if (e.status !== 404) throw e;
+        if (!mine.includes(m)) return;
+        drop(m.id); listAt = 0;
+        toast(m.role === 'junior' ? '방이 없어졌거나 이용 시간이 끝났습니다.' : '후배가 방을 없앴거나 다른 선배를 찾습니다.');
+      }
+    }));
+    $('net').hidden = true;
+  } catch { $('net').hidden = false; }
+  busy = false;
+  draw(); if (chat) drawChat();
+  if (again !== null) sync(again);
+}
+
+const open = (id) => { const d = $(id); d.querySelectorAll('.err').forEach((x) => x.replaceChildren()); d.showModal(); };
+const recall = (p) => { if (!$(p + '-nick').value) $(p + '-nick').value = store.get('nick', ''); };
+
+// 아주대 구글 로그인
+let credential = null;
+function loggedIn(cred) {
+  credential = cred;
+  $('login').hidden = !!cred; $('f-ask').hidden = !cred;
+  if (!cred) return;
+  let mail = '아주대 계정';
+  try { mail = JSON.parse(atob(cred.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email; } catch {}
+  $('a-who').textContent = `${mail}로 로그인했습니다.`;
+  recall('a'); $('a-nick').focus();
+}
+// 카톡, 인스타 같은 앱 안 브라우저는 구글이 로그인을 막음
+function escapeInApp() {
+  const ua = navigator.userAgent, u = location.origin + '/';
+  if (!/KAKAOTALK|Instagram|FBAN|FBAV|Barcelona|NAVER\(|Line\/|everytime|; wv\)/i.test(ua)) return false;
+  const to = /KAKAOTALK/i.test(ua) ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u)
+    : /Android/i.test(ua) ? `intent://${location.host}/#Intent;scheme=https;end` : null;
+  $('gbtn').innerHTML = `<p style="margin-bottom:10px">이 앱 안에서는 구글 로그인이 되지 않습니다. Chrome이나 Safari에서 여세요.</p>
+    ${to ? `<a class="btn go" href="${esc(to)}">다른 브라우저로 열기</a>` : `<p>주소: <b>${esc(u)}</b></p>`}`;
+  return true;
+}
+let google = null;
+function loadGoogle() {
+  return google ||= (async () => {
+    const { clientId } = await (await fetch('/api/config')).json();
+    if (!clientId) throw new Error('no client id');
+    await new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = no;
+      document.head.append(s);
+    });
+    window.google.accounts.id.initialize({ client_id: clientId, hd: 'ajou.ac.kr', callback: (r) => loggedIn(r.credential) });
+  })().catch((e) => { google = null; throw e; });
+}
+$('ask').onclick = async () => {
+  open('d-ask');
+  if (credential) return recall('a');
+  if (window.demoCall) {
+    $('gbtn').innerHTML = '<button type="button" class="go">체험용 로그인</button>';
+    $('gbtn').firstChild.onclick = () => loggedIn('demo');
+    return;
+  }
+  if (escapeInApp()) return;
+  try {
+    await loadGoogle();
+    $('gbtn').replaceChildren();
+    window.google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: 'ko', width: 280 });
+  } catch { $('login').querySelector('.err').textContent = '구글 로그인을 불러오지 못했습니다. 잠시 뒤에 다시 시도하세요.'; }
+};
+$('give').onclick = () => { tab = 'open'; draw(); $('board').scrollIntoView(); };
+$('admin').onclick = () => {
+  if (!admin) return open('d-admin');
+  admin = null; $('admin').textContent = '운영자 모드'; draw();
+};
+$('f-admin').onsubmit = (e) => {
+  e.preventDefault(); admin = $('m-code').value; e.target.reset();
+  $('admin').textContent = '운영자 모드 끄기'; $('d-admin').close(); draw(); $('board').scrollIntoView();
+};
+for (const t of ['open', 'matched']) $('t-' + t).onclick = () => { tab = t; draw(); };
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+
+function onSend(form, role, path) {
+  $(form).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, err = f.querySelector('.err'), b = f.querySelector('.go');
+    const body = Object.fromEntries(new FormData(f));
+    if (role === 'junior') { body.fare = Number(body.fare); body.credential = credential; }
+    b.disabled = true; err.textContent = '';
+    try {
+      const r = await call('POST', path(), { body });
+      mine.push({ ...r, role }); saveMine();
+      store.set('nick', body.nick);
+      f.reset(); f.closest('dialog').close();
+      await sync();
+      if (role === 'senior') openChat(r.id); else $('mine').scrollIntoView({ block: 'center' });
+    } catch (x) {
+      err.textContent = x.status ? x.message : '연결하지 못했습니다. 다시 시도하세요.';
+      if (x.status === 409) sync();
+      if (role === 'junior' && (x.status === 401 || x.status === 403)) { loggedIn(null); $('login').querySelector('.err').textContent = x.message; }
+    }
+    b.disabled = false;
+  };
+}
+onSend('f-ask', 'junior', () => '');
+onSend('f-give', 'senior', () => `/${picked}/join`);
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const { give, del, act, id, quick: q } = b.dataset;
+  if (b.dataset.chat) return openChat(b.dataset.chat);
+  if (q) { $('c-body').value = q; return $('c-body').focus(); }
+  if (give) {
+    const r = data.open.find((x) => x.id === give);
+    if (!r) return;
+    picked = give;
+    $('g-who').textContent = `${r.nick} 후배, ${r.from}에서 ${r.to}, ${won(r.fare)}`;
+    recall('g'); return open('d-give');
+  }
+  if (!del && !act) return;
+  // 되돌릴 수 없는 건 두 번 눌러야 실행
+  if (!b.dataset.sure) { b.dataset.sure = 1; const t = b.textContent; b.textContent = '한 번 더 누르세요'; setTimeout(() => { delete b.dataset.sure; b.textContent = t; }, 3000); return; }
+  b.disabled = true;
+  try {
+    if (del) await call('DELETE', '/' + del, { admin });
+    else {
+      const m = mine.find((x) => x.id === id);
+      if (act === 'cancel') await call('DELETE', '/' + id, { token: m.token });
+      if (act === 'release') await call('POST', `/${id}/release`, { token: m.token });
+      if (act !== 'release' || m.role === 'senior') drop(id);
+    }
+  } catch (x) { toast(x.status ? x.message : '연결하지 못했습니다. 다시 시도하세요.'); }
+  b.disabled = false;
+  sync();
+});
+
+sync();
+// 목록 20초, 내 방 6초, 채팅 중 3초. 무료 요청 한도 아끼려고 나눔
+setInterval(() => {
+  if (document.hidden) return;
+  const now = Date.now();
+  if (now - listAt > 20000) sync();
+  else if (mine.length && now - roomAt > (chat ? 3000 : 6000)) sync(false);
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+}
+</script>
+</body>
+</html>
