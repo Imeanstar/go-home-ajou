@@ -11,7 +11,7 @@
 
 1. 이 폴더를 GitHub 저장소에 올립니다.
 2. vercel.com에서 GitHub로 가입하고, Add New → Project에서 저장소를 Import한 뒤 Deploy를 누릅니다.
-3. 프로젝트의 Storage 탭에서 Neon(Postgres)을 만들고 연결합니다. DATABASE_URL이 자동으로 들어갑니다. 지역은 가까운 곳(싱가포르 등)을 고릅니다.
+3. 프로젝트의 Storage 탭에서 Neon(Postgres)을 만들고 연결합니다. DATABASE_URL이 자동으로 들어갑니다. vercel.json의 regions는 DB와 같은 지역으로 맞춥니다. 지금은 미국 동부(iad1)입니다. /api/health에서 DB 지역과 왕복 시간을 볼 수 있습니다.
 4. Settings → Environment Variables에 ADMIN_CODE(운영자 코드)를 넣습니다. 추측하기 어렵게 길게 정합니다. 없으면 운영자 삭제가 거절됩니다.
 5. Deployments에서 Redeploy를 누릅니다. 테이블은 첫 접속 때 자동으로 생깁니다.
 
