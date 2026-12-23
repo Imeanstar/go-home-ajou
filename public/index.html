@@ -52,7 +52,12 @@ li .go{flex:1}
 .how ol,.how ul{margin:0;padding-left:1.2em}.how li+li{margin-top:6px}
 dialog{width:min(480px,calc(100% - 24px));max-height:calc(100% - 24px);border:0;border-radius:20px;padding:24px;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:#000a}
-form,#login{display:grid;gap:14px}[hidden]{display:none!important}#login h2{margin:0}#gbtn{min-height:44px;color-scheme:light}
+form{display:grid;gap:14px}[hidden]{display:none!important}
+fieldset{border:0;margin:0;padding:14px;border-radius:14px;background:var(--tint);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+fieldset p{grid-column:1/-1;font-weight:700}
+.opt{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.opt input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--cab)}
+.opt:has(:checked){border-color:var(--cab);box-shadow:inset 0 0 0 1px var(--cab)}
 label{display:grid;gap:4px;font-weight:500}
 label small{font-weight:400;color:var(--soft);font-size:14px}
 input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border-radius:10px;padding:8px 12px;background:var(--bg);width:100%}
@@ -114,14 +119,14 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
   </section>
   <section class="how">
     <div><h2>이용 방법</h2><ol>
-      <li>후배가 아주대 구글 계정으로 로그인하고 방을 만듭니다.</li>
-      <li>선배가 로그인 없이 그 방에 들어갑니다. 방에는 선배 한 명만 들어갈 수 있습니다.</li>
+      <li>후배가 재학생 퀴즈를 풀고 방을 만듭니다.</li>
+      <li>선배가 재학생이나 졸업생 퀴즈를 풀고 그 방에 들어갑니다. 방에는 선배 한 명만 들어갈 수 있습니다.</li>
       <li>후배가 채팅방에서 정확한 목적지를 알려 줍니다.</li>
       <li>선배가 자기 택시 앱으로 택시를 부르고 차량번호를 알려 줍니다.</li></ol></div>
     <div><h2>안전 수칙</h2><ul>
       <li>목록은 누구나 봅니다. 방을 만들 때는 동네 이름만 쓰세요.</li>
       <li>비밀번호나 인증번호를 묻는 사람에게 답하지 마세요.</li>
-      <li>선배의 신원은 확인하지 않습니다. 목적지는 역이나 건물 이름으로 말하고, 집 호수는 말하지 마세요.</li>
+      <li>퀴즈는 신원을 보증하지 않습니다. 목적지는 역이나 건물 이름으로 말하고, 집 호수는 말하지 마세요.</li>
       <li>택시를 타기 전에 차량번호를 확인하세요.</li>
       <li>매칭 정보와 대화는 24시간이 지나면 삭제합니다.</li>
       <li>아주대학교 공식 서비스가 아닙니다.</li></ul>
@@ -129,16 +134,9 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
   </section>
 </main>
 
-<dialog id="d-ask" aria-label="방 만들기"><div id="login">
-  <h2 id="h-login">아주대 계정 확인</h2>
-  <p>재학생만 방을 만들 수 있습니다. 아주대 구글 계정(@ajou.ac.kr)으로 로그인하세요.</p>
-  <div id="gbtn"></div>
-  <p class="sub">이메일과 이름은 저장하지 않습니다. 선배에게도 보이지 않습니다.</p>
-  <p class="err" role="alert"></p>
-  <button type="button" class="line" data-close>닫기</button>
-</div><form id="f-ask" hidden>
+<dialog id="d-ask" aria-labelledby="h-ask"><form id="f-ask">
   <h2 id="h-ask" style="margin:0">방 만들기</h2>
-  <p class="sub" id="a-who" style="margin-top:-8px"></p>
+  <fieldset id="a-quiz"></fieldset>
   <label>닉네임<input id="a-nick" name="nick" maxlength="12" required autocomplete="off"></label>
   <label>출발 위치<input id="a-from" name="from" maxlength="30" required placeholder="예: 정문 앞"></label>
   <label>도착 동네<small>정확한 목적지는 채팅방에서 말하세요.</small><input id="a-to" name="to" maxlength="30" required placeholder="예: 영통구 망포동"></label>
@@ -151,6 +149,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
 <dialog id="d-give" aria-labelledby="h-give"><form id="f-give">
   <h2 id="h-give" style="margin:0">채팅방 들어가기</h2>
   <p id="g-who"></p>
+  <fieldset id="g-quiz"></fieldset>
   <label>닉네임<input id="g-nick" name="nick" maxlength="12" required autocomplete="off"></label>
   <p class="sub">들어가면 이 후배와 매칭됩니다. 택시를 불러 줄 수 있을 때 들어가세요.</p>
   <p class="err" role="alert"></p>
@@ -322,55 +321,30 @@ async function sync(all = true) { // all=false면 내 방만
 const open = (id) => { const d = $(id); d.querySelectorAll('.err').forEach((x) => x.replaceChildren()); d.showModal(); };
 const recall = (p) => { if (!$(p + '-nick').value) $(p + '-nick').value = store.get('nick', ''); };
 
-// 아주대 구글 로그인
-let credential = null;
-function loggedIn(cred) {
-  credential = cred;
-  $('login').hidden = !!cred; $('f-ask').hidden = !cred;
-  if (!cred) return;
-  let mail = '아주대 계정';
-  try { mail = JSON.parse(atob(cred.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email; } catch {}
-  $('a-who').textContent = `${mail}로 로그인했습니다.`;
-  recall('a'); $('a-nick').focus();
-}
-// 카톡, 인스타 같은 앱 안 브라우저는 구글이 로그인을 막음
-function escapeInApp() {
-  const ua = navigator.userAgent, u = location.origin + '/';
-  if (!/KAKAOTALK|Instagram|FBAN|FBAV|Barcelona|NAVER\(|Line\/|everytime|; wv\)/i.test(ua)) return false;
-  const to = /KAKAOTALK/i.test(ua) ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(u)
-    : /Android/i.test(ua) ? `intent://${location.host}/#Intent;scheme=https;end` : null;
-  $('gbtn').innerHTML = `<p style="margin-bottom:10px">이 앱 안에서는 구글 로그인이 되지 않습니다. Chrome이나 Safari에서 여세요.</p>
-    ${to ? `<a class="btn go" href="${esc(to)}">다른 브라우저로 열기</a>` : `<p>주소: <b>${esc(u)}</b></p>`}`;
-  return true;
-}
-let google = null;
-function loadGoogle() {
-  return google ||= (async () => {
-    const { clientId } = await (await fetch('/api/config')).json();
-    if (!clientId) throw new Error('no client id');
-    await new Promise((ok, no) => {
-      const s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = no;
-      document.head.append(s);
-    });
-    window.google.accounts.id.initialize({ client_id: clientId, hd: 'ajou.ac.kr', callback: (r) => loggedIn(r.credential) });
-  })().catch((e) => { google = null; throw e; });
-}
-$('ask').onclick = async () => {
-  open('d-ask');
-  if (credential) return recall('a');
-  if (window.demoCall) {
-    $('gbtn').innerHTML = '<button type="button" class="go">체험용 로그인</button>';
-    $('gbtn').firstChild.onclick = () => loggedIn('demo');
-    return;
-  }
-  if (escapeInApp()) return;
-  try {
-    await loadGoogle();
-    $('gbtn').replaceChildren();
-    window.google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: 'ko', width: 280 });
-  } catch { $('login').querySelector('.err').textContent = '구글 로그인을 불러오지 못했습니다. 잠시 뒤에 다시 시도하세요.'; }
+// 퀴즈. 정답은 서버(lib/app.js)에서 확인
+const QUIZ = {
+  student: { name: '재학생', q: '다음 중 아주대 기숙사가 아닌 것은?', a: ['용지관', '일신관', '남재관', '화홍관'] },
+  alumni: { name: '졸업생', q: '아주대 전자과의 전설적인 교수님은?', a: ['김경일', '김동연', '김상배', '최기주'] },
 };
+let passed = window.demoCall ? null : store.get('quiz', null); // 맞힌 사람은 다시 안 풂
+const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+const opt = (name, value, label, on) =>
+  `<label class="opt"><input type="radio" name="${name}" value="${value}" required${on ? ' checked' : ''}>${label}</label>`;
+function drawQuiz(p, kinds, who) {
+  const box = $(p + '-quiz'), skip = passed && kinds.includes(passed.who);
+  box.hidden = box.disabled = !!skip;
+  box.innerHTML = skip ? '' : (kinds.length > 1
+    ? '<p>재학생인가요, 졸업생인가요?</p>' + kinds.map((k) => opt('who', k, QUIZ[k].name, k === who)).join('')
+    : `<input type="hidden" name="who" value="${who}">`)
+    + (who ? `<p>${QUIZ[who].q}</p>` + mix(QUIZ[who].a).map((v) => opt('answer', v, v)).join('') : '');
+}
+$('g-quiz').addEventListener('change', (e) => {
+  if (e.target.name !== 'who') return;
+  drawQuiz('g', ['student', 'alumni'], e.target.value);
+  $('g-quiz').querySelector('input:checked').focus();
+});
+
+$('ask').onclick = () => { recall('a'); drawQuiz('a', ['student'], 'student'); open('d-ask'); };
 $('give').onclick = () => { tab = 'open'; draw(); $('board').scrollIntoView(); };
 $('admin').onclick = () => {
   if (!admin) return open('d-admin');
@@ -388,19 +362,25 @@ function onSend(form, role, path) {
     e.preventDefault();
     const f = e.target, err = f.querySelector('.err'), b = f.querySelector('.go');
     const body = Object.fromEntries(new FormData(f));
-    if (role === 'junior') { body.fare = Number(body.fare); body.credential = credential; }
+    if (role === 'junior') body.fare = Number(body.fare);
+    if (!body.who) Object.assign(body, passed);
     b.disabled = true; err.textContent = '';
     try {
       const r = await call('POST', path(), { body });
       mine.push({ ...r, role }); saveMine();
       store.set('nick', body.nick);
+      passed = { who: body.who, answer: body.answer };
+      if (!window.demoCall) store.set('quiz', passed);
       f.reset(); f.closest('dialog').close();
       await sync();
       if (role === 'senior') openChat(r.id); else $('mine').scrollIntoView({ block: 'center' });
     } catch (x) {
       err.textContent = x.status ? x.message : '연결하지 못했습니다. 다시 시도하세요.';
       if (x.status === 409) sync();
-      if (role === 'junior' && (x.status === 401 || x.status === 403)) { loggedIn(null); $('login').querySelector('.err').textContent = x.message; }
+      if (x.status === 403) { // 문제가 바뀌었거나 틀림
+        passed = null;
+        drawQuiz(role === 'junior' ? 'a' : 'g', role === 'junior' ? ['student'] : ['student', 'alumni'], body.who);
+      }
     }
     b.disabled = false;
   };
@@ -419,7 +399,7 @@ document.addEventListener('click', async (e) => {
     if (!r) return;
     picked = give;
     $('g-who').textContent = `${r.nick} 후배, ${r.from}에서 ${r.to}, ${won(r.fare)}`;
-    recall('g'); return open('d-give');
+    recall('g'); drawQuiz('g', ['student', 'alumni']); return open('d-give');
   }
   if (!del && !act) return;
   // 되돌릴 수 없는 건 두 번 눌러야 실행

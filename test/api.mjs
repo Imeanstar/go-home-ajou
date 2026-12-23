@@ -1,43 +1,30 @@
 // 실행: DATABASE_URL=... npm test
 import assert from 'node:assert/strict';
-import { idToken, strangerKey } from './token.mjs';
 const URL_ = (process.env.URL_ || 'http://localhost:3000') + '/api/requests';
 const api = async (method, path = '', body, headers = {}) => {
   const r = await fetch(URL_ + path, { method, headers, body: body && JSON.stringify(body) });
   return { s: r.status, d: await r.json() };
 };
 const auth = (t) => ({ authorization: 'Bearer ' + t });
-const ask = { credential: idToken(), nick: '후배', from: '정문', to: '망포동', fare: 12000, note: '' };
-const give = { nick: '선배' };
+const ask = { who: 'student', answer: '남재관', nick: '후배', from: '정문', to: '망포동', fare: 12000, note: '' };
+const give = { who: 'alumni', answer: '김상배', nick: '선배' };
 
 const base = (await api('GET')).d.counts;
-const now = Date.now() / 1000;
-for (const [credential, want] of [
-  [undefined, 401], ['x.y.z', 401],
-  [idToken({ hd: undefined, email: 'a@gmail.com' }), 403],       // 개인 지메일
-  [idToken({ hd: 'evil.com' }), 403],
-  [idToken({ email_verified: false }), 403],
-  [idToken({ aud: 'other-app' }), 401],
-  [idToken({ iss: 'https://evil.com' }), 401],
-  [idToken({ exp: now - 10 }), 401],
-  [idToken({}, { key: strangerKey }), 401],                      // 서명 위조
-  [idToken({}, { alg: 'none' }), 401],
-]) assert.equal((await api('POST', '', { ...ask, credential })).s, want);
+// 방 만들기는 재학생 문제만
+for (const x of [{ answer: '용지관' }, { answer: undefined }, { who: undefined }, { who: 'alumni', answer: '김상배' }, { who: 'constructor' }])
+  assert.equal((await api('POST', '', { ...ask, ...x })).s, 403);
 assert.equal((await api('POST', '', { ...ask, fare: 5 })).s, 400);
 const a = await api('POST', '', ask);
 assert.equal(a.s, 201);
 
-// 같은 계정이 새로 만들면 이전 방은 사라짐
-const a2 = await api('POST', '', ask);
-assert.equal((await api('GET', '/' + a.d.id, null, auth(a.d.token))).s, 404);
-assert.equal((await api('GET')).d.counts.open, base.open + 1);
-Object.assign(a, a2);
 const p = '/' + a.d.id;
 
-// 4명이 동시에 눌러도 한 명만
-const rs = await Promise.all(Array.from({ length: 4 }, () => api('POST', p + '/join', give)));
+assert.equal((await api('POST', p + '/join', { ...give, answer: '최기주' })).s, 403);
+
+// 3명이 동시에 눌러도 한 명만
+const rs = await Promise.all(Array.from({ length: 3 }, () => api('POST', p + '/join', give)));
 assert.equal(rs.filter((r) => r.s === 201).length, 1);
-assert.equal(rs.filter((r) => r.s === 409).length, 3);
+assert.equal(rs.filter((r) => r.s === 409).length, 2);
 const sup = rs.find((r) => r.s === 201).d.token;
 
 // 대화는 당사자 둘만
@@ -61,7 +48,7 @@ assert.equal((await api('POST', p + '/release', null, jr)).s, 200);
 assert.equal((await api('GET', p, null, sr)).s, 404);
 assert.equal((await say(sr, '늦은 메시지')).s, 404);
 assert.equal((await say(jr, '빈 방')).s, 409);
-const next = await api('POST', p + '/join', give);
+const next = await api('POST', p + '/join', { ...give, who: 'student', answer: '남재관' }); // 재학생 선배
 assert.equal(next.s, 201);
 assert.deepEqual((await api('GET', p, null, auth(next.d.token))).d.msgs, []);
 
