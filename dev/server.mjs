@@ -14,7 +14,8 @@ createServer(async (q, r) => {
     r.writeHead(res.status, Object.fromEntries(res.headers));
     return r.end(await res.text());
   }
-  if (q.url !== '/') { r.writeHead(404); return r.end(); }
+  const page = { '/': 'index', '/admin': 'admin' }[q.url];
+  if (!page) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  r.end(await readFile(new URL('../public/index.html', import.meta.url)));
+  r.end(await readFile(new URL(`../public/${page}.html`, import.meta.url)));
 }).listen(port, () => console.log(`http://localhost:${port}`));

@@ -1,54 +1,67 @@
 // 체험판 전용. 서버 대신 메모리에서 동작
 {
-  const min = 60000, now = Date.now(), id = () => Math.random().toString(36).slice(2);
-  const row = (nick, from, to, fare, note, m) => ({ id: id(), status: 'open', nick, from, to, fare, note, msgs: [], at: now - m * min });
-  const rows = [
-    row('첫눈', '정문 앞', '영통구 망포동', 14000, '친구 1명과 같이 탑니다', 21),
-    row('귤껍질', '팔달관 앞', '장안구 정자동', 19000, '', 13),
-    row('새벽반', '기숙사 앞', '용인시 상현동', 27000, '10분 뒤에 출발할 수 있습니다', 8),
-    row('목도리', '정문 앞', '권선구 금곡동', 13000, '', 2),
-    ...[['정문 앞', '팔달구 인계동', 6], ['도서관 앞', '화성시 반월동', 17], ['기숙사 앞', '장안구 율전동', 34]]
-      .map(([f, t, m]) => ({ ...row('', f, t, 0, '', m), status: 'matched', matchedAt: now - m * min })),
-  ];
+  const min = 60000, now = Date.now();
+  let n = 0;
   const fail = (status, msg) => { throw Object.assign(new Error(msg), { status }); };
-  let mid = 0;
-  const bot = (r, role, body, ms) => setTimeout(() => r.msgs.push({ id: ++mid, role, body, at: Date.now() }), ms);
-  window.demoCall = async (method, path, { body, admin } = {}) => {
+  const room = (from, to, fare, seats, wait, note, nicks, made) => ({
+    id: 'r' + ++n, status: 'open', from, to, fare, seats, note, at: now - made * min, departAt: now + wait * min,
+    members: nicks.map((x) => ({ id: ++n, nick: x, role: 'student' })), msgs: [], me: null,
+  });
+  const rooms = [
+    room('정문 앞', '영통구 망포동', 14000, 3, 10, '', ['첫눈', '수박바'], 21),
+    room('팔달관 앞', '장안구 정자동', 19000, 2, 20, '짐이 많습니다', ['귤껍질'], 13),
+    room('기숙사 앞', '용인시 상현동', 27000, 1, 5, '', ['새벽반'], 8),
+  ];
+  const gone = [['정문 앞', '팔달구 인계동', 6], ['도서관 앞', '화성시 반월동', 17]].map(([from, to, m], i) => ({ id: 'g' + i, from, to, at: now - m * min, done: i > 0 }));
+  const say = (r, m, body) => { const x = { id: ++n, by: m?.id ?? null, role: m?.role || 'sys', nick: m?.nick, body, at: Date.now() }; r.msgs.push(x); return x; };
+  const later = (r, ms, fn) => setTimeout(() => { if (rooms.includes(r) && r.status !== 'done') fn(); }, ms);
+  const enter = (r, role, nick) => { const m = { id: ++n, nick, role }; r.members.push(m); say(r, null, `${nick}${role === 'senior' ? ' 선배가' : '님이'} 들어왔습니다.`); return m; };
+  const has = (r, role) => r.members.filter((m) => m.role === role);
+  const view = (r, after = 0) => ({ ...r, role: r.members.find((m) => m.id === r.me).role, host: has(r, 'student')[0]?.id === r.me, members: [...r.members], msgs: r.msgs.filter((x) => x.id > after) });
+  const joinSenior = (r) => { if (r.status !== 'open' || has(r, 'senior').length) return; const s = enter(r, 'senior', '가상'); later(r, 900, () => say(r, s, '안녕하세요. 내릴 곳을 알려 주세요.')); };
+
+  window.demoCall = async (method, path, { body } = {}) => {
     await new Promise((r) => setTimeout(r, 120));
-    if (method === 'ADMIN') return admin === '1234' ? { ok: true } : fail(403, '운영자 코드가 맞지 않습니다. 체험판 코드는 1234입니다.');
-    const [, rid, action] = path.split('/');
-    const r = rows.find((x) => x.id === rid);
-    const open = rows.filter((x) => x.status === 'open'), matched = rows.filter((x) => x.status !== 'open');
-    if (method === 'GET' && !rid) return {
-      open: open.map((x) => ({ ...x })),
-      matched: matched.map((x) => ({ ...x, at: x.matchedAt, done: x.status === 'done' })).sort((a, b) => b.at - a.at),
-      counts: { open: open.length, matched: matched.length },
-    };
+    const [, rid, action] = path.split('?')[0].split('/');
     if (body?.who && body.answer !== { student: '종합관', alumni: '김상배' }[body.who]) fail(403, '퀴즈 정답이 아닙니다. 다시 고르세요.');
-    if (method === 'POST' && !rid) {
-      const n = { ...row(body.nick, body.from, body.to, body.fare, body.note, 0), at: Date.now(), role: 'junior' };
-      rows.push(n);
-      const come = () => { if (n.status === 'open') Object.assign(n, { status: 'matched', matchedAt: Date.now(), senior: '가상' }), bot(n, 'senior', '안녕하세요. 정확한 목적지를 알려 주세요.', 700); };
-      n.come = come; setTimeout(come, 8000);
-      return { id: n.id, token: 'demo', room: { ...n, msgs: [] } };
+    const open = rooms.filter((r) => r.status === 'open');
+    if (!rid && method === 'GET') return {
+      open: open.map((r) => ({ ...r, riders: has(r, 'student').length, senior: !!has(r, 'senior').length, host: has(r, 'student')[0]?.nick })),
+      gone: [...rooms.filter((r) => r.status !== 'open').map((r) => ({ ...r, done: r.status === 'done' })), ...gone],
+      counts: { open: open.length, waiting: open.reduce((a, r) => a + has(r, 'student').length, 0), gone: rooms.length - open.length + gone.length },
+    };
+    if (!rid) {
+      const r = room(body.from, body.to, body.fare, body.seats, body.wait, body.note, [], 0);
+      r.at = Date.now(); r.departAt = Date.now() + body.wait * min; rooms.push(r);
+      const me = { id: ++n, nick: body.nick, role: 'student' };
+      r.members.push(me); r.me = me.id; say(r, null, `${me.nick}님이 방을 만들었습니다.`);
+      if (r.seats > 1) later(r, 5000, () => { const s = enter(r, 'student', '가상후배'); later(r, 900, () => say(r, s, '저도 같은 방향이에요!')); });
+      later(r, 9000, () => joinSenior(r));
+      return { id: r.id, token: 'demo', room: view(r) };
     }
-    if (!r) fail(404, '취소되었거나 끝난 신청입니다.');
-    if (method === 'GET') return { ...r, msgs: [...r.msgs] };
-    if (method === 'DELETE') { rows.splice(rows.indexOf(r), 1); return { ok: true }; }
+    const r = rooms.find((x) => x.id === rid) || fail(404, '없어졌거나 끝난 방입니다.');
+    if (method === 'GET') return view(r, Number(path.split('after=')[1]) || 0);
     if (action === 'join') {
-      if (r.status !== 'open') fail(409, '다른 선배가 먼저 들어갔거나 취소된 방입니다.');
-      Object.assign(r, { status: 'matched', matchedAt: Date.now(), senior: body.nick });
-      bot(r, 'junior', '안녕하세요! 도착지 근처 지하철역 앞으로 부탁드려요.', 1500);
-      return { id: r.id, token: 'demo', room: { ...r, msgs: [] } };
+      if (r.members.some((m) => m.nick === body.nick)) fail(400, '방에 같은 닉네임이 있습니다. 다른 닉네임을 쓰세요.');
+      const first = has(r, 'student')[0], me = enter(r, body.role, body.nick);
+      r.me = me.id;
+      later(r, 1500, () => say(r, first, body.role === 'senior' ? '안녕하세요! 근처 지하철역에서 내리고 싶어요.' : '반가워요! 어디서 내리세요?'));
+      if (body.role === 'student') later(r, 7000, () => joinSenior(r));
+      return { id: r.id, token: 'demo', room: view(r) };
     }
+    const me = r.members.find((m) => m.id === r.me);
     if (action === 'messages') {
-      const me = r.role || 'senior', first = !r.msgs.some((m) => m.role === me);
-      const sent = { id: ++mid, role: me, body: body.body, at: Date.now() };
-      r.msgs.push(sent);
-      if (first) bot(r, me === 'junior' ? 'senior' : 'junior', me === 'junior' ? '네, 택시 불렀어요. 5분 뒤에 도착합니다. (예시 답장)' : '고맙습니다! 기다릴게요. (예시 답장)', 1800);
-      return sent;
+      const x = say(r, me, body.body), s = has(r, 'senior')[0];
+      if (s && s !== me && !r.replied) {
+        r.replied = true;
+        later(r, 1800, () => { say(r, s, '네, 지금 부를게요. (예시 답장)'); });
+        later(r, 5000, () => { r.status = 'called'; say(r, null, '가상 선배가 택시를 불렀습니다. 이제 더 들어올 수 없습니다.'); });
+      }
+      return x;
     }
-    if (action === 'done') { r.status = 'done'; r.msgs = []; return { ok: true }; }
-    if (action === 'release') { r.status = 'open'; r.msgs = []; if (r.come) setTimeout(r.come, 8000); return { ok: true }; }
+    if (action === 'call') { r.status = 'called'; say(r, null, '출발합니다. 이제 더 들어올 수 없습니다.'); if (me.role === 'senior') later(r, 8000, () => { r.status = 'done'; r.msgs = []; }); }
+    if (action === 'home') { r.status = 'done'; r.msgs = []; }
+    if (action === 'leave') { r.members = r.members.filter((m) => m !== me); if (!has(r, 'student').length) rooms.splice(rooms.indexOf(r), 1); }
+    return { ok: true };
   };
 }

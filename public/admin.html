@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>운영자 대시보드</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f131c);--ink:light-dark(#10182b,#f2f5fb);--soft:light-dark(#566074,#a9b3c6);--line:light-dark(#d9dfea,#2b3447);--tint:light-dark(#e2ecff,#172a4d);--red:light-dark(#b3261e,#ff9a8f)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.in{max-width:1240px;margin:auto;padding:0 max(3vw,16px)}
+header{background:#0b5bd3;color:#fff;padding:18px 0}header button{background:none;border-color:#fff9}header .in{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+h1{font-size:24px;margin:0;flex:1 1 200px}h2{font-size:22px;margin:0 0 12px}p{margin:0}
+.nums{display:flex;flex-wrap:wrap;gap:10px 36px;padding:20px 0;border-bottom:1px solid var(--line)}.nums b{display:block;font-size:32px;line-height:1.1}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;padding:24px 0 48px}
+ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:14px 0}
+li.new{background:light-dark(#fdeceb,#3a1a1a);border-top:0;border-radius:12px;padding:14px;margin-bottom:10px}
+.sub{color:var(--soft);font-size:14px}.red{color:var(--red);font-weight:700}
+button,input{font:inherit;color:inherit;min-height:44px;border-radius:10px;padding:8px 16px;border:1px solid var(--line);background:var(--bg)}
+button{font-weight:600;cursor:pointer}.pri{background:#0b5bd3;color:#fff;border-color:#0b5bd3}.del{color:var(--red);border-color:currentColor;background:none}
+:focus-visible{outline:3px solid light-dark(#1d5fd6,#8ab6ff);outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+details{margin-top:8px}summary{cursor:pointer;padding:6px 0;font-weight:600}
+.log{max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:15px}
+#login{display:grid;gap:12px;max-width:360px;margin:12vh auto}#login input{border-color:var(--soft)}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<form id="login" class="in" hidden>
+  <h1 style="flex:none">운영자 대시보드</h1>
+  <label for="code">운영자 코드</label>
+  <input id="code" type="password" required autocomplete="current-password">
+  <p id="err" class="red" role="alert"></p>
+  <button class="pri">들어가기</button>
+</form>
+<div id="app" hidden>
+  <header><div class="in"><h1>운영자 대시보드</h1><span id="state" role="status"></span><button id="bell">신고 알림 켜기</button><button id="out">로그아웃</button></div></header>
+  <div class="in">
+    <div class="nums" id="nums"></div>
+    <div class="cols"><section><h2>신고</h2><ul id="reports"></ul></section><section><h2>방</h2><ul id="rooms"></ul></section></div>
+  </div>
+</div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const when = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const put = (el, html) => { // 바뀐 것만. 펼친 대화는 유지
+  if (el._h === html) return;
+  const shown = new Set([...el.querySelectorAll('details[open]')].map((d) => d.id));
+  el._h = html; el.innerHTML = html;
+  for (const id of shown) if ($(id)) $(id).open = true;
+};
+let auth = null, known = null, sound = null;
+try { auth = JSON.parse(localStorage.getItem('admin')); } catch {}
+
+const call = async (method, path, body) => {
+  const r = await fetch('/api/admin' + path, { method, body: body && JSON.stringify(body), headers: auth ? { authorization: 'Bearer ' + auth.token } : {} });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) logout();
+  if (!r.ok) throw new Error(d.error || '요청을 처리하지 못했습니다.');
+  return d;
+};
+function show() { $('login').hidden = !!auth; $('app').hidden = !auth; if (!auth) document.title = '운영자 대시보드'; }
+function logout() { auth = null; known = null; try { localStorage.removeItem('admin'); } catch {} show(); }
+
+$('login').onsubmit = async (e) => {
+  e.preventDefault(); $('err').textContent = '';
+  try {
+    const got = await call('POST', '/login', { code: $('code').value });
+    auth = got;
+    try { localStorage.setItem('admin', JSON.stringify(auth)); } catch {}
+    $('code').value = ''; show(); load();
+  } catch (x) { $('err').textContent = x.message; }
+};
+$('out').onclick = logout;
+
+function beep() {
+  if (!sound) return;
+  for (const t of [0, .25, .5]) {
+    const o = sound.createOscillator(), g = sound.createGain();
+    o.frequency.value = 880; g.gain.value = .2; o.connect(g).connect(sound.destination);
+    o.start(sound.currentTime + t); o.stop(sound.currentTime + t + .15);
+  }
+}
+$('bell').onclick = async () => { // 소리는 한 번 눌러야 브라우저가 허용
+  sound ||= new AudioContext(); await sound.resume(); beep();
+  if ('Notification' in window) await Notification.requestPermission().catch(() => {});
+  $('bell').textContent = '신고 알림 켜짐';
+};
+
+const STATE = { open: '모이는 중', called: '출발함', done: '도착함' };
+const who = (m) => esc(m.nick) + (m.role === 'senior' ? ' 선배' : '');
+const people = (list) => (list || []).map(who).join(', ') || '없음';
+const log = (msgs) => (msgs || []).map((x) => `<p>${x.role === 'sys' ? `<span class="sub">${esc(x.body)}</span>` : `<b>${who(x)}</b> ${esc(x.body)}`} <span class="sub">${when(x.at)}</span></p>`).join('') || '<p class="sub">대화가 없습니다.</p>';
+
+function draw(d) {
+  const fresh = d.reports.filter((r) => !r.resolvedAt), open = d.rooms.filter((r) => r.status === 'open');
+  document.title = (fresh.length ? `(신고 ${fresh.length}) ` : '') + '운영자 대시보드';
+  put($('nums'), [[fresh.length, '새 신고', fresh.length], [open.length, '모이는 방'], [open.reduce((n, r) => n + r.members.filter((m) => m.role === 'student').length, 0), '기다리는 학생'],
+    [d.rooms.filter((r) => r.status === 'called').length, '이동 중인 방'], [d.total, '누적 출발']].map(([n, t, bad]) => `<p${bad ? ' class="red"' : ''}><b>${n}</b>${t}</p>`).join(''));
+  put($('reports'), d.reports.map((r) => `<li${r.resolvedAt ? '' : ' class="new"'}><p><b>${esc(r.reason)}</b></p>
+    <p>${esc(r.snap.from)}에서 ${esc(r.snap.to)}</p>
+    <p class="sub">${when(r.at)}, 신고자 ${r.reporter ? esc(r.reporter) : '방 밖의 이용자'}${r.resolvedAt ? ', 처리함' : ''}${r.live ? '' : ', 방 없음'}</p>
+    <p class="sub">참가자 ${people(r.snap.members)}</p>${r.snap.note ? `<p class="sub">메모 ${esc(r.snap.note)}</p>` : ''}
+    <details id="r${r.id}"><summary>신고할 때의 대화</summary><div class="log">${log(r.snap.msgs)}</div></details>
+    <div class="acts">${r.live ? `<button class="del" data-del="${esc(r.room)}">방 삭제</button>` : ''}${r.resolvedAt ? '' : `<button data-ok="${r.id}">처리 완료</button>`}</div></li>`).join('') || '<li class="sub">신고가 없습니다.</li>');
+  put($('rooms'), d.rooms.map((r) => `<li><p><b>${esc(r.from)}에서 ${esc(r.to)}</b></p>
+    <p>${STATE[r.status]}${r.fare ? `, ${Number(r.fare).toLocaleString('ko-KR')}원` : ''}, 정원 ${r.seats}명</p>
+    ${r.note ? `<p>${esc(r.note)}</p>` : ''}
+    <p class="sub">참가자 ${people(r.members)}. 메시지 ${r.talks}개. ${when(r.at)} 만듦${r.closedAt ? `, ${when(r.closedAt)} 출발` : r.departAt ? `, ${when(r.departAt)} 출발 예정` : ''}</p>
+    <div class="acts"><button class="del" data-del="${esc(r.id)}">방 삭제</button></div></li>`).join('') || '<li class="sub">방이 없습니다.</li>');
+  const ids = new Set(d.reports.map((r) => r.id)), news = known && fresh.filter((r) => !known.has(r.id));
+  known = ids;
+  if (news?.length) {
+    beep();
+    // 휴대폰 크롬은 이 방식을 막아서 예외 처리
+    try { if (window.Notification?.permission === 'granted') new Notification('새 신고', { body: news[0].reason }); } catch {}
+  }
+}
+let busy = false;
+async function load() {
+  if (!auth || busy) return;
+  busy = true;
+  try { draw(await call('GET', '')); $('state').textContent = `${new Date().toLocaleTimeString('ko-KR', { hourCycle: 'h23' })} 기준`; }
+  catch (x) { $('state').textContent = '연결이 끊겼습니다. 다시 연결하고 있습니다.'; }
+  busy = false;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del],[data-ok]');
+  if (!b) return;
+  if (b.dataset.del && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 삭제'; setTimeout(() => { delete b.dataset.sure; b.textContent = '방 삭제'; }, 3000); return; }
+  b.disabled = true;
+  try { await (b.dataset.del ? call('DELETE', '/rooms/' + b.dataset.del) : call('POST', '/reports/' + b.dataset.ok)); } catch (x) { $('state').textContent = x.message; }
+  b.disabled = false;
+  load();
+});
+show(); load();
+setInterval(load, 5000); // 다른 탭을 봐도 신고 알림이 오게 계속 확인
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+}
+</script>
+</body>
+</html>
