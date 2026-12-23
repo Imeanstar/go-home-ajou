@@ -67,10 +67,12 @@ assert.equal((await call('POST', '/rooms/none/report', { reason: '기타' })).s,
 // 마지막 학생이 도착해야 방 삭제
 assert.equal((await call('POST', p + '/home', null, b.token)).s, 200);
 assert.equal((await call('GET', p, null, c.token)).d.status, 'called');
+assert.equal((await list()).counts.gave, 0); // 다 내리기 전엔 집계 안 함
 assert.equal((await call('POST', p + '/home', null, c.token)).s, 200);
 const end = (await call('GET', p, null, sr.token)).d;
 assert.deepEqual([end.status, end.msgs, end.note, end.members.length], ['done', [], null, 1]);
 assert.equal((await list()).gone[0].done, true);
+assert.equal((await call('POST', p + '/home', null, c.token)).s, 404); // 두 번 눌러도 한 번만 집계
 
 // 혼자 만든 방: 선배 없이 출발, 나가면 삭제
 const solo = (await call('POST', '/rooms', { ...ask, seats: 1 })).d, q = '/rooms/' + solo.id;
@@ -79,7 +81,7 @@ assert.equal((await call('POST', q + '/call', null, solo.token)).s, 200);
 assert.equal((await call('POST', q + '/home', null, solo.token)).s, 200);
 const bye = (await call('POST', '/rooms', ask)).d;
 assert.equal((await call('POST', `/rooms/${bye.id}/leave`, null, bye.token)).s, 200);
-assert.deepEqual((await list()).counts, { waiting: 0, open: 0, gone: 2 });
+assert.deepEqual((await list()).counts, { waiting: 0, open: 0, gone: 2, seniors: 1, gave: 12000 }); // 혼자 간 방은 후원 아님
 
 // 운영자
 assert.equal((await call('POST', '/admin/login', { code: 'no' })).s, 403);
@@ -97,5 +99,8 @@ assert.equal((await call('GET', '/rooms/' + live.id, null, live.token)).s, 404);
 assert.equal((await call('POST', '/admin/reports/' + bd.reports[0].id, null, token)).s, 200);
 bd = (await call('GET', '/admin', null, token)).d;
 assert.ok(bd.reports[0].resolvedAt);
+// 장난 방을 지우면 집계에서도 빠짐
+assert.equal((await call('DELETE', '/admin/' + p.slice(1), null, token)).s, 200);
+assert.equal((await list()).counts.gave, 0);
 assert.equal((await call('GET', '/x/y/z')).s, 404);
 console.log('API 테스트 통과');

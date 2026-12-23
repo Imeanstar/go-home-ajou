@@ -13,6 +13,8 @@
     room('기숙사 앞', '용인시 상현동', 27000, 1, 5, '', ['새벽반'], 8),
   ];
   const gone = [['정문 앞', '팔달구 인계동', 6], ['도서관 앞', '화성시 반월동', 17]].map(([from, to, m], i) => ({ id: 'g' + i, from, to, at: now - m * min, done: i > 0 }));
+  let seniors = 1, gave = 16000; // 예시 집계
+  const end = (r) => { if (has(r, 'senior').length) { seniors++; gave += r.fare; } r.status = 'done'; r.msgs = []; };
   const say = (r, m, body) => { const x = { id: ++n, by: m?.id ?? null, role: m?.role || 'sys', nick: m?.nick, body, at: Date.now() }; r.msgs.push(x); return x; };
   const later = (r, ms, fn) => setTimeout(() => { if (rooms.includes(r) && r.status !== 'done') fn(); }, ms);
   const enter = (r, role, nick) => { const m = { id: ++n, nick, role }; r.members.push(m); say(r, null, `${nick}${role === 'senior' ? ' 선배가' : '님이'} 들어왔습니다.`); return m; };
@@ -28,7 +30,7 @@
     if (!rid && method === 'GET') return {
       open: open.map((r) => ({ ...r, riders: has(r, 'student').length, senior: !!has(r, 'senior').length, host: has(r, 'student')[0]?.nick })),
       gone: [...rooms.filter((r) => r.status !== 'open').map((r) => ({ ...r, done: r.status === 'done' })), ...gone],
-      counts: { open: open.length, waiting: open.reduce((a, r) => a + has(r, 'student').length, 0), gone: rooms.length - open.length + gone.length },
+      counts: { open: open.length, waiting: open.reduce((a, r) => a + has(r, 'student').length, 0), gone: rooms.length - open.length + gone.length, seniors, gave },
     };
     if (!rid) {
       const r = room(body.from, body.to, body.fare, body.seats, body.wait, body.note, [], 0);
@@ -59,8 +61,8 @@
       }
       return x;
     }
-    if (action === 'call') { r.status = 'called'; say(r, null, '출발합니다. 이제 더 들어올 수 없습니다.'); if (me.role === 'senior') later(r, 8000, () => { r.status = 'done'; r.msgs = []; }); }
-    if (action === 'home') { r.status = 'done'; r.msgs = []; }
+    if (action === 'call') { r.status = 'called'; say(r, null, '출발합니다. 이제 더 들어올 수 없습니다.'); if (me.role === 'senior') later(r, 8000, () => end(r)); }
+    if (action === 'home') { r.members = r.members.filter((m) => m !== me); end(r); }
     if (action === 'leave') { r.members = r.members.filter((m) => m !== me); if (!has(r, 'student').length) rooms.splice(rooms.indexOf(r), 1); }
     return { ok: true };
   };

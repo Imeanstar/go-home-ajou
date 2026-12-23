@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>집가고싶은아주인</title>
-<meta name="claude:search" content="집에 가고 싶은 학생이 같은 방향끼리 모이고, 선배가 들어와 택시를 불러 주는 게시판이다. 학생 3명과 선배 1명이 한 채팅방에서 이야기한다. 파란 배경에 흰 택시 그림, 출발 시각과 남은 자리가 나오는 방 목록이 있다. 택시팟, 택시 합승, 귀가 지원.">
+<meta name="claude:search" content="집에 가고 싶은 학생이 같은 방향끼리 모이고, 선배가 들어와 택시를 불러 주는 게시판이다. 학생 3명과 선배 1명이 한 채팅방에서 이야기한다. 파란 배경에 대기 인원과 후원 금액이 나오는 택시 미터기, 출발 시각과 남은 자리가 나오는 방 목록이 있다. 택시팟, 택시 합승, 귀가 지원.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -11,7 +11,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'IBM Plex Sans KR',system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
-h1,h2,.led,.fare{font-family:'Do Hyeon','IBM Plex Sans KR',sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1,h2,.fare{font-family:'Do Hyeon','IBM Plex Sans KR',sans-serif;font-weight:400;line-height:1.1;margin:0}
 p{margin:0}
 .in{max-width:1080px;margin:auto;padding-inline:max(5vw,16px)}
 .hero{background:var(--cab);color:#fff;border-bottom:14px solid #10182b}
@@ -19,8 +19,14 @@ p{margin:0}
 .hero h1{font-size:clamp(38px,5.6vw,52px);white-space:nowrap}
 .hero p{margin:10px 0 20px;font-size:17px;max-width:26em}
 .hero .txt{padding-bottom:32px}
-.hero svg{display:block;width:100%}
-.led{fill:#ffb13d;font-size:34px}
+.meter{padding-bottom:18px;position:relative}
+.meter::after{content:"";position:absolute;bottom:0;left:50%;translate:-50%;width:110px;height:18px;background:#10182b;clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+.meter dl{margin:0;padding:14px;border-radius:18px;background:#1c2437;border:2px solid #10182b;box-shadow:inset 0 2px 0 #46536f;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.meter .big{grid-column:1/-1}
+.meter dt{font-size:14px;font-weight:500;color:#c9d3e6;margin:0 0 4px 2px}
+.meter dd{margin:0;padding:10px 12px;border-radius:8px;background:#0a0705;border:1px solid #000;color:#ffb13d;font-weight:700;display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;line-height:1}
+.meter dd span{flex:1;display:flex;justify-content:flex-end}
+.meter svg{display:block;height:34px;width:auto;max-width:100%}.meter .big svg{height:54px}
 button,input,select{font:inherit;color:inherit}
 button,.btn{min-height:48px;padding:10px 20px;border-radius:12px;border:2px solid transparent;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button:disabled{opacity:.5;cursor:default}
@@ -78,7 +84,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
 #toast{position:fixed;inset:16px auto auto 50%;margin:0;border:0;pointer-events:none;translate:-50%;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;width:max-content;max-width:90vw}
 #toast:empty{display:none}
 #net{background:#b3261e;color:#fff;text-align:center;padding:8px 16px}
-@media(max-width:640px){.hero .in{grid-template-columns:minmax(0,1fr);gap:0;padding-top:24px}.hero .txt{padding-bottom:4px}.hero svg{max-width:380px;margin:auto}.hero .acts button{flex:1;padding-inline:10px}section{padding-block:26px}}
+@media(max-width:640px){.hero .in{grid-template-columns:minmax(0,1fr);gap:0;padding-top:24px}.hero .txt{padding-bottom:4px}.meter{margin-top:20px}.hero .acts button{flex:1;padding-inline:10px}section{padding-block:26px}}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
 .time{font:400 30px/1.1 'Do Hyeon','IBM Plex Sans KR',sans-serif;color:light-dark(#0b5bd3,#8ab6ff)}
@@ -98,21 +104,13 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
     <p>같은 방향끼리 모이면 선배가 택시를 불러 줍니다.</p>
     <div class="acts"><button class="main" id="ask">집에 가고 싶어요</button><button class="main" id="give" style="background:#fff;color:#10182b">택시 불러줄게요</button></div>
   </div>
-  <svg viewBox="0 0 560 250" role="img" aria-labelledby="cabt"><title id="cabt">지붕 표시등에 대기 인원이 나오는 흰 택시</title>
-    <ellipse cx="285" cy="243" rx="250" ry="7" fill="#08419a"/>
-    <rect x="196" y="6" width="176" height="54" rx="10" fill="#10182b"/><rect x="203" y="13" width="162" height="40" rx="5" fill="#2b2410"/>
-    <text class="led" id="led" x="284" y="45" text-anchor="middle">대기 -</text>
-    <path d="M30 214V166q0-22 26-28l72-14 50-48q14-14 36-14h130q24 0 42 16l54 46 66 12q26 6 28 32l4 46z" fill="#fff"/>
-    <path d="M30 186h507l1 28H30z" fill="#d8dfea"/>
-    <path d="M150 124l42-40q9-8 22-8h54v48zM284 76h56q16 0 28 10l44 38H284z" fill="#33424d"/>
-    <path d="M150 124l42-40q9-8 22-8h14l-46 48zM284 76h24l-24 26z" fill="#5d7280"/>
-    <path d="M276 126v84M140 128v60M420 128v60" stroke="#bcc5d3" stroke-width="3" fill="none"/>
-    <rect x="236" y="138" width="26" height="6" rx="3" fill="#8d97a8"/><rect x="376" y="138" width="26" height="6" rx="3" fill="#8d97a8"/>
-    <path d="M506 144q24 4 27 24h-22q-8-8-5-24z" fill="#ffd35c"/><path d="M30 152h18v24H30z" fill="#d8362a"/>
-    <g fill="#10182b"><circle cx="138" cy="208" r="36"/><circle cx="430" cy="208" r="36"/></g>
-    <g fill="#c5cdd9"><circle cx="138" cy="208" r="18"/><circle cx="430" cy="208" r="18"/></g>
-    <g fill="#7b8597"><circle cx="138" cy="208" r="6"/><circle cx="430" cy="208" r="6"/></g>
-  </svg>
+  <div class="meter">
+    <dl>
+      <div><dt>대기 중</dt><dd><span id="m-wait"></span>명</dd></div>
+      <div><dt>총 후원 인원</dt><dd><span id="m-who"></span>명</dd></div>
+      <div class="big"><dt>총 후원 금액</dt><dd><span id="m-won"></span>원</dd></div>
+    </dl>
+  </div>
 </div></header>
 
 <div id="mine" aria-live="polite"></div>
@@ -140,6 +138,7 @@ input,select{min-height:48px;border:1px solid light-dark(#838da0,#69748a);border
       <li>택시를 타기 전에 차량번호를 확인하세요.</li>
       <li>비밀번호나 인증번호를 묻는 사람에게 답하지 말고 신고하세요.</li>
       <li>모두 집에 도착하면 방과 대화를 삭제합니다. 도착을 누르지 않아도 출발하고 24시간이 지나면 삭제합니다. 신고된 대화만 확인을 위해 7일 동안 보관합니다.</li>
+      <li>총 후원 금액은 선배가 태워 준 방의 예상 요금을 더한 값입니다. 모두 도착한 방만 셉니다.</li>
       <li>아주대학교 공식 서비스가 아닙니다.</li></ul></div>
   </section>
 </main>
@@ -231,6 +230,34 @@ let seen = window.demoCall ? {} : store.get('seen', {}); // 방별 마지막으�
 const saveMine = () => { if (!window.demoCall) { store.set('mine', mine); store.set('seen', seen); } };
 const put = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } }; // 바뀐 것만 다시 그림
 
+// 미터기 숫자. 7칸 표시등을 직접 그림
+const SEG = ['M3 1h8l-1.5 2h-5z', 'M12 2v8l-2-1.500v-5z', 'M12 12v8l-2-1.500v-5z', 'M3 21h8l-1.500-2h-5z', 'M2 12v8l2-1.500v-5z', 'M2 2v8l2-1.500v-5z', 'M3.500 11l1-1h5l1 1-1 1h-5z'];
+const LIT = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
+function digits(n, len) {
+  const s = String(n).padStart(len, ' '), money = len > 3;
+  let x = 0, out = '';
+  [...s].forEach((d, i) => {
+    out += SEG.map((p, k) => `<path transform="translate(${x})" d="${p}" fill="${d !== ' ' && LIT[d].includes(k) ? '#ffb13d' : '#2b1d0d'}"/>`).join('');
+    x += 14;
+    if (money && i < s.length - 1 && (s.length - 1 - i) % 3 === 0) { out += `<path d="M${x + 1} 19h2l-1.500 4h-1.500z" fill="${d === ' ' ? '#2b1d0d' : '#ffb13d'}"/>`; x += 4; }
+  });
+  return `<svg viewBox="0 0 ${x} 24" role="img" aria-label="${Number(n).toLocaleString('ko-KR')}">${out}</svg>`;
+}
+const shown = {};
+function led(id, n, len) { // 값이 바뀌면 미터기처럼 올라감
+  if (shown[id] === n) return;
+  const from = shown[id] ?? 0, t0 = performance.now(), still = document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches;
+  shown[id] = n;
+  const step = (t) => {
+    if (shown[id] !== n) return;
+    const k = still ? 1 : Math.min(1, Math.max(0, (t - t0) / 900));
+    $(id).innerHTML = digits(Math.round(from + (n - from) * (1 - (1 - k) ** 3)), len);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  step(t0);
+}
+for (const [id, len] of [['m-wait', 3], ['m-who', 3], ['m-won', 7]]) $(id).innerHTML = digits(' ', len).replace(/aria-label="[^"]*"/, 'aria-label="불러오는 중"');
+
 let tm;
 const toast = (s) => {
   const t = $('toast');
@@ -253,7 +280,8 @@ function row(r) {
 
 function draw() {
   if (data) {
-    $('led').textContent = `대기 ${data.counts.waiting}명`;
+    const c = data.counts;
+    led('m-wait', c.waiting, 3); led('m-who', c.seniors, 3); led('m-won', c.gave, 7);
     $('t-open').textContent = `모이는 중 ${data.counts.open}`;
     $('t-gone').textContent = `출발 완료 ${data.counts.gone.toLocaleString('ko-KR')}`;
     const rows = tab === 'open' ? data.open.map(row)
